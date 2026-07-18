@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>WaveLite — Peer-to-Peer Messaging, Reimagined</title>
+  <meta name="description"
+    content="WaveLite is a secure, peer-to-peer chat app using WebRTC. Send text and files directly between browsers without a server." />
+  <meta property="og:title" content="WaveLite — P2P Chat with WebRTC" />
+  <meta property="og:description"
+    content="Chat and share files securely using WebRTC. No servers, no data stored." />
+  <meta property="og:url" content="https://wavelite.pages.dev/" />
+  <meta property="og:type" content="website" />
+  <link rel="canonical" href="https://wavelite.pages.dev/" />
+  <link rel="icon" href="assets/img/favicon.ico" type="image/x-icon" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="header" id="appHeader">
+    <button id="delete-all-btn" class="header-brand">
+      <span id="headerBtnName"><i class="fa-solid fa-paper-plane"></i> WaveLite</span>
+      <div id="status" class="header-status"></div>
+    </button>
+    <div class="header-actions">
+      <button class="btn-icon" id="settingBtn" data-bs-toggle="modal" data-bs-target="#savePeerModal"
+        title="Settings">
+        <i class="fas fa-cog"></i>
+      </button>
+      <div class="dropdown">
+        <button class="btn-icon" id="infoDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fas fa-ellipsis-vertical"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="#" id="reloadBtn"><i class="fas fa-rotate me-2"></i>Refresh</a></li>
+          <li><a class="dropdown-item" href="usermanual.html"><i class="fas fa-book me-2"></i>User Manual</a></li>
+          <li><a class="dropdown-item" href="feedback.html"><i class="fas fa-comment-dots me-2"></i>Feedback</a></li>
+          <li><a class="dropdown-item" href="faq.html"><i class="fas fa-question-circle me-2"></i>FAQ</a></li>
+          <li><a class="dropdown-item" href="about.html"><i class="fas fa-info-circle me-2"></i>About</a></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== LANDING — The Hero Experience ==================== -->
+  <section id="login-section">
+
+    <!-- Ambient orbs -->
+    <div class="landing-orb orb-1"></div>
+    <div class="landing-orb orb-2"></div>
+    <div class="landing-orb orb-3"></div>
+
+    <!-- Animated wave layers -->
+    <div class="wave-bg">
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" class="wave-1">
+        <path fill="rgba(37,99,235,0.15)" d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,218.7C672,235,768,245,864,229.3C960,213,1056,171,1152,154.7C1248,139,1344,149,1392,154.7L1440,160L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
+      </svg>
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" class="wave-2">
+        <path fill="rgba(6,182,212,0.12)" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
+      </svg>
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" class="wave-3">
+        <path fill="rgba(37,99,235,0.08)" d="M0,256L48,240C96,224,192,192,288,181.3C384,171,480,181,576,197.3C672,213,768,235,864,240C960,245,1056,235,1152,218.7C1248,203,1344,181,1392,170.7L1440,160L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
+      </svg>
+    </div>
+
+    <!-- Landing content -->
+    <div class="landing-content">
+
+      <!-- Brand mark -->
+      <div class="landing-logo">
+        <div class="landing-logo-icon">
+          <i class="fa-solid fa-paper-plane"></i>
+        </div>
+        <span class="landing-logo-text">WaveLite</span>
+      </div>
+      <p class="landing-tagline" id="landingTagline">Peer-to-peer messaging, reimagined</p>
+
+      <!-- Connection Circle — The Signature Element -->
+      <div class="connection-circle-wrapper">
+        <div class="connection-glow"></div>
+        <div class="connection-circle" id="connectionCircle">
+          <div class="connection-ring"></div>
+          <div class="connection-ripple"></div>
+          <div class="connection-fill" id="connectionFill">
+            <div class="fill-water" id="fillWater">
+              <svg viewBox="0 0 560 40" preserveAspectRatio="none" class="wave-top-svg">
+                <path d="M0,20 Q35,5 70,20 Q105,35 140,20 Q175,5 210,20 Q245,35 280,20 Q315,5 350,20 Q385,35 420,20 Q455,5 490,20 Q525,35 560,20 L560,40 L0,40 Z"/>
+              </svg>
+            </div>
+          </div>
+          <div class="connection-inner">
+            <i class="fas fa-plug connection-icon" id="connectionCircleIcon"></i>
+            <span class="connection-status-text" id="connectionCircleStatus">Ready</span>
+            <span class="connection-timer" id="connectionCircleTimer"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions — Fewer, purposeful -->
+      <div class="landing-actions" id="landingActions">
+        <button type="button" class="btn-secondary-action" id="landingJoinBtn">
+          <i class="fas fa-right-to-bracket"></i>Join as Peer
+        </button>
+        <button class="btn-tertiary" onclick="document.getElementById('settingBtn').click()">
+          <i class="fas fa-cog"></i>Settings
+        </button>
+      </div>
+
+      <!-- Cancel Join (hidden by default) -->
+      <button class="btn-tertiary d-none" id="cancelJoinBtn">
+        <i class="fas fa-times me-1"></i>Cancel Join
+      </button>
+    </div>
+
+    <!-- Hidden form (required by existing JS) -->
+    <form id="peerForm" style="position:absolute;opacity:0;pointer-events:none;height:0;overflow:hidden;">
+      <label for="chat-username">Name</label>
+      <input type="text" id="chat-username" maxlength="20" placeholder="Anonymous">
+      <span id="name-error"></span>
+      <label for="peer-id">Peer ID</label>
+      <input type="text" id="peer-id" maxlength="100" placeholder="peer123">
+      <span id="peer-error"></span>
+      <div id="peerBtnGroup">
+        <button type="submit" id="peerIdSubmit">Connect</button>
+        <button type="button" id="joinPeer">Join</button>
+      </div>
+    </form>
+
+    <!-- Connection Status Panel -->
+    <div id="connectionStatusPanel" class="d-none">
+      <div class="alert">
+        <div class="d-flex align-items-center mb-2">
+          <div class="spinner-border me-3" role="status"></div>
+          <strong id="connectionStatusText">Initializing connection...</strong>
+        </div>
+        <div class="progress">
+          <div id="connectionProgressBar" class="progress-bar" role="progressbar" style="width: 10%;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CHAT SECTION ==================== -->
+  <div id="chat-section" class="d-none">
+    <div id="chat-display"></div>
+
+    <div class="chat-input-section">
+
+      <!-- Floating file info bar (appears when file selected) -->
+      <div class="file-info-float d-none" id="fileInfoFloat">
+        <div class="file-info-float-inner">
+          <i class="fas fa-paperclip file-info-icon"></i>
+          <span class="file-info-name" id="fileInfoName"></span>
+          <button class="file-info-clear" id="fileInfoClear" title="Remove file">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modern file attachment panel (above chat input) -->
+      <div id="file-attachment-panel" class="file-attachment-panel d-none">
+        <div id="file-list"></div>
+        <div class="file-send-bar">
+          <span id="file-count-badge" class="file-count-badge"></span>
+          <button id="btn-clear-all-files" class="btn-clear-all" title="Clear all files">
+            <i class="fas fa-trash-can"></i> Clear all
+          </button>
+        </div>
+      </div>
+
+      <div id="text-input-group">
+        <button id="btn-toggle" title="Attachments">
+          <i class="fas fa-plus"></i>
+        </button>
+        <input type="text" id="chat-message" maxlength="1000" class="form-control" placeholder="Message...">
+        <button id="btn-send-text" title="Send">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+
+      <div id="media-input-group" class="d-none">
+        <button id="btn-toggle-back" title="Cancel">
+          <i class="fas fa-times"></i>
+        </button>
+        <div class="file-input-area">
+          <input type="file" id="chat-file" class="visually-hidden" multiple>
+          <button type="button" id="btn-choose-file" title="Choose file">
+            <i class="fas fa-folder-open"></i>
+          </button>
+          <div id="selected-file-name" class="text-truncate" style="flex:1;font-size:0.85rem;color:var(--wl-slate-400);">
+            No file selected
+          </div>
+          <button type="button" id="clear-file" class="d-none" title="Clear file"
+            style="background:none;border:none;color:var(--wl-danger);cursor:pointer;padding:4px;">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <button id="btn-send-media" title="Send file">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Attachment Menu -->
+    <div id="attachment-menu" class="attachment-menu d-none">
+      <div class="attachment-grid">
+        <button class="attachment-btn" data-type="image">
+          <i class="fas fa-image" style="color:#3B82F6;"></i>
+          <small>Image</small>
+        </button>
+        <button class="attachment-btn" data-type="video">
+          <i class="fas fa-file-video" style="color:#7C3AED;"></i>
+          <small>Video</small>
+        </button>
+        <button class="attachment-btn" data-type="camera">
+          <i class="fas fa-camera" style="color:#EF4444;"></i>
+          <small>Camera</small>
+        </button>
+        <button class="attachment-btn" data-type="audio">
+          <i class="fas fa-headphones" style="color:#F59E0B;"></i>
+          <small>Audio</small>
+        </button>
+        <button class="attachment-btn" data-type="file">
+          <i class="fas fa-file" style="color:#6366F1;"></i>
+          <small>File</small>
+        </button>
+        <button class="attachment-btn" data-type="record-voice">
+          <i class="fas fa-microphone" style="color:#EF4444;"></i>
+          <small>Voice</small>
+        </button>
+        <button class="attachment-btn" data-type="doc">
+          <i class="fas fa-file-lines" style="color:#06B6D4;"></i>
+          <small>Document</small>
+        </button>
+        <button class="attachment-btn" data-type="location">
+          <i class="fas fa-location-dot" style="color:#10B981;"></i>
+          <small>Location</small>
+        </button>
+        <button class="attachment-btn" data-type="record-video">
+          <i class="fas fa-video" style="color:#DC2626;"></i>
+          <small>Record</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <div class="modal fade" id="savePeerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-cog me-2" style="color:var(--wl-blue);"></i>Settings</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <h6 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--wl-slate-400);margin-bottom:12px;font-weight:700;">
+            <i class="fas fa-user me-1"></i> Profile
+          </h6>
+          <div class="mb-3">
+            <label class="form-label">Your Name</label>
+            <input type="text" id="peerNameToSave" maxlength="20" class="form-control"
+              placeholder="Enter your display name">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Connection Key</label>
+            <input type="text" id="peerIdToSave" maxlength="100" class="form-control"
+              placeholder="Enter a connection key (default: peer123)">
+          </div>
+          <div id="save-peer-alert" class="mb-3 text-danger small d-none">
+            Notification permission denied. Required for join alerts.
+          </div>
+
+          <hr style="border-color:var(--wl-border-subtle);margin:20px 0;">
+
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--wl-slate-400);margin:0;font-weight:700;">
+              <i class="fas fa-server me-1"></i> STUN Servers
+              <span class="text-success" id="stunSaveStatus" style="font-size:0.72rem;"></span>
+            </h6>
+            <button class="btn-icon" type="button" data-bs-toggle="collapse"
+              data-bs-target="#stunServerCollapse" aria-expanded="false"
+              aria-controls="stunServerCollapse" id="toggleStunBtn" style="width:30px;height:30px;">
+              <i id="stunToggleIcon" class="fas fa-chevron-down" style="font-size:0.75rem;"></i>
+            </button>
+          </div>
+          <div id="stunServerCollapse" class="collapse">
+            <div id="stunServerCheckboxes" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:global.stun.twilio.com:3478" id="stun1">
+                <label class="form-check-label" for="stun1"
+                  style="font-size:0.82rem;">stun:global.stun.twilio.com:3478</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:stun.l.google.com:19302" id="stun2">
+                <label class="form-check-label" for="stun2"
+                  style="font-size:0.82rem;">stun.l.google.com:19302</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:stun1.l.google.com:19302" id="stun3">
+                <label class="form-check-label" for="stun3"
+                  style="font-size:0.82rem;">stun1.l.google.com:19302</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:stun2.l.google.com:19302" id="stun4">
+                <label class="form-check-label" for="stun4"
+                  style="font-size:0.82rem;">stun2.l.google.com:19302</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:stun3.l.google.com:19302" id="stun5">
+                <label class="form-check-label" for="stun5"
+                  style="font-size:0.82rem;">stun3.l.google.com:19302</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:stun4.l.google.com:19302" id="stun6">
+                <label class="form-check-label" for="stun6"
+                  style="font-size:0.82rem;">stun4.l.google.com:19302</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input stun-option" type="checkbox"
+                  value="stun:stun.stunprotocol.org:3478" id="stun7">
+                <label class="form-check-label" for="stun7"
+                  style="font-size:0.82rem;">stun.stunprotocol.org:3478</label>
+              </div>
+            </div>
+          </div>
+          <div id="stun-error" class="mt-2 text-danger small d-none">Please select at least 1 STUN server.</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary btn-sm" id="confirmSavePeerBtn">
+            <i class="fas fa-check me-1"></i>Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AI SETTINGS MODAL ==================== -->
+  <div class="modal fade" id="settingAi" tabindex="-1" aria-labelledby="settingAiLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content">
+        <div class="modal-header" style="background:linear-gradient(135deg,var(--wl-blue),var(--wl-cyan));color:white;">
+          <h5 class="modal-title" id="settingAiLabel"><i class="fas fa-robot me-2"></i>Jarvis Settings</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+            aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="geminiApiKey" class="form-label fw-semibold">Gemini API Key</label>
+            <input type="text" class="form-control" id="geminiApiKey" placeholder="Paste your API key here">
+          </div>
+          <button id="saveGeminiKeyBtn" class="btn btn-primary w-100">
+            <i class="fas fa-save me-1"></i>Save Key
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VOICE RECORDING MODAL ==================== -->
+  <div id="voiceRecordingModal" class="modal fade" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content" style="background:var(--wl-slate-800);color:white;text-align:center;">
+        <div class="modal-header" style="border-bottom:none;justify-content:center;">
+          <h5 class="modal-title"><i class="fas fa-microphone me-2" style="color:var(--wl-danger);"></i>Recording Voice</h5>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:2.5rem;font-weight:800;margin-bottom:8px;" id="voiceRecordingTimer">00:00</div>
+          <p style="font-size:0.82rem;opacity:0.5;">Tap stop to finish</p>
+        </div>
+        <div class="modal-footer" style="border-top:none;justify-content:center;">
+          <button type="button" class="btn btn-danger btn-round" id="stopVoiceRecordingBtn" title="Stop"
+            style="width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+            <i class="fas fa-stop"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIDEO RECORDING MODAL ==================== -->
+  <div id="videoRecordingModal" class="modal fade" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content" style="background:var(--wl-slate-800);color:white;text-align:center;">
+        <div class="modal-header" style="border-bottom:none;justify-content:center;">
+          <h5 class="modal-title"><i class="fas fa-video me-2" style="color:var(--wl-danger);"></i>Recording Video</h5>
+        </div>
+        <div class="modal-body">
+          <video id="videoPreview" autoplay muted playsinline
+            style="max-width:100%;border-radius:var(--wl-r);margin-bottom:12px;"></video>
+          <div style="font-size:1.3rem;font-weight:700;" id="videoRecordingTimer">00:00</div>
+        </div>
+        <div class="modal-footer" style="border-top:none;justify-content:center;gap:12px;">
+          <button type="button" class="btn btn-danger btn-round" id="stopVideoRecordingBtn" title="Stop"
+            style="width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+            <i class="fas fa-stop"></i>
+          </button>
+          <button type="button" class="btn btn-ghost" id="switchCameraBtn"
+            style="color:white;border-color:rgba(255,255,255,0.2);">
+            <i class="fas fa-sync-alt me-1"></i>Switch Camera
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOCATION MODAL ==================== -->
+  <div id="locationModal" class="modal fade" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-location-dot me-2" style="color:var(--wl-blue);"></i>Share Location</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="input-group mb-3">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+            <input type="text" id="location-search" class="form-control" placeholder="Search a location...">
+            <button class="btn btn-ghost" type="button" id="btnSearchLocation">Search</button>
+          </div>
+          <div id="map"></div>
+          <div class="d-flex justify-content-end mt-3 gap-2">
+            <button class="btn btn-ghost btn-sm" id="btnCurrentLocation">
+              <i class="fas fa-crosshairs me-1"></i>Current
+            </button>
+            <button class="btn btn-primary btn-sm" id="btnSendLocation">
+              <i class="fas fa-paper-plane me-1"></i>Send
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AUTO-JOIN MODAL ==================== -->
+  <div class="modal fade" id="autoJoinModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" style="font-size:0.95rem;">
+            <i class="fas fa-link me-2" style="color:var(--wl-blue);"></i>Incoming Request
+          </h5>
+        </div>
+        <div class="modal-body">
+          <p id="autoJoinMessage" class="mb-0" style="font-size:0.88rem;color:var(--wl-slate-500);"></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary btn-sm" id="autoJoinConfirmBtn">
+            <i class="fas fa-right-to-bracket me-1"></i>Join
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMAGE PREVIEW MODAL ==================== -->
+  <div id="imagePreviewModal" class="image-preview-modal d-none">
+    <div class="image-preview-container">
+      <div class="image-preview-filename" id="imagePreviewFilename"></div>
+      <button class="image-preview-close" id="imagePreviewClose">
+        <i class="fas fa-times"></i>
+      </button>
+      <img id="imagePreviewImg" class="image-preview-img" alt="Preview">
+      <div class="image-preview-download mt-3">
+        <button id="imagePreviewDownload" class="btn btn-sm"
+          style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:white;">
+          <i class="fas fa-download me-2"></i>Download
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AI FAB ==================== -->
+  <button id="ai-btn" title="AI Assistant">
+    <i class="fas fa-robot"></i>
+  </button>
+
+  <!-- ==================== SCRIPTS ==================== -->
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/wavesurfer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.polyfilled.min.js"></script>
+  <script src="script.js"></script>
+  <script src="main.js"></script>
+
+  <!-- Header scroll behavior -->
+  <script>
+    (function () {
+      var header = document.getElementById('appHeader');
+      var chatSection = document.getElementById('chat-section');
+
+      function checkScroll() {
+        if (chatSection && !chatSection.classList.contains('d-none')) {
+          header.classList.add('scrolled');
+        } else {
+          header.classList.remove('scrolled');
+        }
+      }
+
+      var observer = new MutationObserver(function () { checkScroll(); });
+      if (chatSection) {
+        observer.observe(chatSection, { attributes: true, attributeFilter: ['class'] });
+      }
+      checkScroll();
+    })();
+  </script>
+
+  <!-- Connection Circle Animation -->
+  <script>
+    (function () {
+      var timerInterval = null;
+      var seconds = 0;
+      var taglineEl = document.getElementById('landingTagline');
+      var originalTagline = taglineEl ? taglineEl.textContent : '';
+      var fillWater = document.getElementById('fillWater');
+
+      var statusMap = {
+        'Connecting...': 'Connecting...',
+        'Offer Creating...': 'Establishing Secure Connection...',
+        'Waiting for peer...': 'Searching for Peer...',
+        'ICE Gathering...': 'Verifying Session...',
+        'Submitting offer...': 'Connecting...',
+        'offer Submitted': 'Connecting...',
+        'Connected Successfully!': 'Connected Successfully',
+        'Waiting for offer...': 'Searching for Peer...',
+        'Joined Successfully': 'Connected Successfully',
+        'Joining...': 'Connecting...',
+      };
+
+      function setTagline(text, animate) {
+        if (!taglineEl) return;
+        if (animate) {
+          taglineEl.style.opacity = '0';
+          taglineEl.style.transform = 'translateY(8px)';
+          setTimeout(function () {
+            taglineEl.textContent = text;
+            taglineEl.style.opacity = '1';
+            taglineEl.style.transform = 'translateY(0)';
+          }, 300);
+        } else {
+          taglineEl.textContent = text;
+        }
+      }
+
+      function resetTagline() {
+        setTagline(originalTagline, true);
+      }
+
+      function setFillLevel(percent) {
+        if (!fillWater) return;
+        var h = Math.min(100, Math.max(0, percent));
+        fillWater.style.height = h + '%';
+      }
+
+      function resetFill() {
+        setFillLevel(0);
+      }
+
+      function startTimer(mode) {
+        seconds = 0;
+        var circle = document.getElementById('connectionCircle');
+        var icon = document.getElementById('connectionCircleIcon');
+        var status = document.getElementById('connectionCircleStatus');
+        var timer = document.getElementById('connectionCircleTimer');
+
+        circle.classList.add('searching');
+        circle.classList.remove('connected');
+        icon.className = 'fas fa-search connection-icon';
+        status.textContent = mode === 'join' ? 'Joining' : 'Searching';
+        timer.textContent = '00:00';
+
+        timerInterval = setInterval(function () {
+          seconds++;
+          var m = String(Math.floor(seconds / 60)).padStart(2, '0');
+          var s = String(seconds % 60).padStart(2, '0');
+          timer.textContent = m + ':' + s;
+        }, 1000);
+      }
+
+      function showConnected() {
+        if (timerInterval) clearInterval(timerInterval);
+        var circle = document.getElementById('connectionCircle');
+        var icon = document.getElementById('connectionCircleIcon');
+        var status = document.getElementById('connectionCircleStatus');
+        var timer = document.getElementById('connectionCircleTimer');
+
+        circle.classList.remove('searching');
+        circle.classList.add('connected');
+        icon.className = 'fas fa-check connection-icon';
+        status.textContent = 'Connected';
+        timer.textContent = '';
+        setFillLevel(100);
+        setTimeout(function () { resetTagline(); }, 600);
+      }
+
+      document.getElementById('connectionCircle').addEventListener('click', function () {
+        if (this.classList.contains('searching') || this.classList.contains('connected')) return;
+        document.getElementById('peerIdSubmit').click();
+        document.getElementById('landingActions').style.display = 'none';
+        startTimer('connect');
+        setTagline('Initializing...', true);
+      });
+
+      document.getElementById('landingJoinBtn').addEventListener('click', function () {
+        document.getElementById('joinPeer').click();
+        document.getElementById('landingActions').style.display = 'none';
+        startTimer('join');
+        setTagline('Initializing...', true);
+      });
+
+      /* ---- Joining dots animation ---- */
+      var dotsInterval = null;
+      function startDots() {
+        stopDots();
+        var statusEl = document.getElementById('connectionCircleStatus');
+        var baseText = statusEl ? statusEl.textContent.replace(/\.+$/, '') : '';
+        var c = 0;
+        dotsInterval = setInterval(function () {
+          c = (c + 1) % 4;
+          if (statusEl) statusEl.textContent = baseText + '.'.repeat(c);
+        }, 500);
+      }
+      function stopDots() {
+        if (dotsInterval) { clearInterval(dotsInterval); dotsInterval = null; }
+        var statusEl = document.getElementById('connectionCircleStatus');
+        if (statusEl) statusEl.textContent = statusEl.textContent.replace(/\.+$/, '');
+      }
+
+      /* ---- Cancel Join ---- */
+      var cancelJoinBtn = document.getElementById('cancelJoinBtn');
+      cancelJoinBtn.addEventListener('click', function () {
+        document.getElementById('delete-all-btn').click();
+      });
+      function showCancelBtn() { cancelJoinBtn.classList.remove('d-none'); }
+      function hideCancelBtn() { cancelJoinBtn.classList.add('d-none'); }
+
+      /* ---- Patch startTimer to show cancel btn + start dots ---- */
+      var origStartTimer = startTimer;
+      startTimer = function (mode) {
+        origStartTimer(mode);
+        showCancelBtn();
+        startDots();
+      };
+
+      /* ---- Patch showConnected to hide cancel btn + stop dots ---- */
+      var origShowConnected = showConnected;
+      showConnected = function () {
+        origShowConnected();
+        hideCancelBtn();
+        stopDots();
+      };
+
+      var chatObs = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          if (m.attributeName === 'class') {
+            var el = document.getElementById('chat-section');
+            if (el && !el.classList.contains('d-none')) {
+              showConnected();
+            }
+          }
+        });
+      });
+      var chatSection = document.getElementById('chat-section');
+      if (chatSection) {
+        chatObs.observe(chatSection, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      var origUCS = window.updateConnectionStatus;
+      window.updateConnectionStatus = function (message, percent, isFinal) {
+        if (origUCS) origUCS(message, percent, isFinal);
+        setFillLevel(percent);
+        if (message && statusMap[message]) {
+          setTagline(statusMap[message], true);
+        }
+        var chatEl = document.getElementById('chat-section');
+        if (chatEl && chatEl.classList.contains('d-none') && message && statusMap[message] && !isFinal) {
+          showCancelBtn();
+          startDots();
+          var circle = document.getElementById('connectionCircle');
+          if (circle && !circle.classList.contains('searching') && !circle.classList.contains('connected')) {
+            startTimer(message.toLowerCase().indexOf('join') !== -1 ? 'join' : 'connect');
+          }
+        }
+      };
+
+      var origAlert = window.showAlert;
+      window.showAlert = function (message, isError) {
+        if (typeof isSendingFile !== 'undefined' && isSendingFile &&
+            message && message.indexOf('connection is established') !== -1) {
+          return;
+        }
+        if (origAlert) origAlert(message, isError);
+        if (isError !== false) {
+          var circle = document.getElementById('connectionCircle');
+          if (circle && circle.classList.contains('searching')) {
+            setTimeout(function () {
+              circle.classList.remove('searching');
+              resetFill();
+              resetTagline();
+              hideCancelBtn();
+              stopDots();
+              var icon = document.getElementById('connectionCircleIcon');
+              var st = document.getElementById('connectionCircleStatus');
+              var tmr = document.getElementById('connectionCircleTimer');
+              if (icon) icon.className = 'fas fa-plug connection-icon';
+              if (st) st.textContent = 'Ready';
+              if (tmr) tmr.textContent = '';
+            }, 2000);
+          }
+        }
+      };
+    })();
+  </script>
+
+  <!-- File Input Handler — Multi-file + File Cards -->
+  <script>
+    (function () {
+      var fileInput = document.getElementById('chat-file');
+      var chooseBtn = document.getElementById('btn-choose-file');
+      var clearBtn = document.getElementById('clear-file');
+      var fileNameEl = document.getElementById('selected-file-name');
+      var fileInfoFloat = document.getElementById('fileInfoFloat');
+      var fileInfoName = document.getElementById('fileInfoName');
+      var fileInfoClear = document.getElementById('fileInfoClear');
+      var textGroup = document.getElementById('text-input-group');
+      var mediaGroup = document.getElementById('media-input-group');
+      var msgInput = document.getElementById('chat-message');
+      var sendMedia = document.getElementById('btn-send-media');
+      var filePanel = document.getElementById('file-attachment-panel');
+      var fileList = document.getElementById('file-list');
+      var countBadge = document.getElementById('file-count-badge');
+      var clearAllBtn = document.getElementById('btn-clear-all-files');
+
+      /* ---- Keep text input always visible, hide media group ---- */
+      if (mediaGroup) mediaGroup.classList.add('d-none');
+      if (textGroup) textGroup.classList.remove('d-none');
+
+      /* ---- Selected files store ---- */
+      var selectedFiles = [];
+      window._wlSelectedFiles = selectedFiles;
+
+      /* ---- Helpers ---- */
+      function getFileIcon(name) {
+        var ext = name.split('.').pop().toLowerCase();
+        var icons = { pdf:'fa-file-pdf', doc:'fa-file-word', docx:'fa-file-word', xls:'fa-file-excel', xlsx:'fa-file-excel', zip:'fa-file-zipper', rar:'fa-file-zipper', gz:'fa-file-zipper', jpg:'fa-file-image', jpeg:'fa-file-image', png:'fa-file-image', gif:'fa-file-image', webp:'fa-file-image', mp4:'fa-file-video', webm:'fa-file-video', mov:'fa-file-video', mp3:'fa-file-audio', wav:'fa-file-audio', ogg:'fa-file-audio', txt:'fa-file-lines', json:'fa-file-code', js:'fa-file-code', html:'fa-file-code', css:'fa-file-code' };
+        return icons[ext] || 'fa-file';
+      }
+      function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+        return (bytes/1048576).toFixed(1) + ' MB';
+      }
+      function hidePanel() { if (filePanel) filePanel.classList.add('d-none'); }
+      function showPanel() { if (filePanel) filePanel.classList.remove('d-none'); }
+      function hideFileInfo() { if (fileInfoFloat) fileInfoFloat.classList.add('d-none'); }
+
+      function renderFiles() {
+        if (fileList) fileList.innerHTML = '';
+        if (selectedFiles.length === 0) {
+          hidePanel();
+          if (clearBtn) clearBtn.classList.add('d-none');
+          if (fileNameEl) fileNameEl.textContent = 'No file selected';
+          return;
+        }
+        showPanel();
+        if (countBadge) countBadge.textContent = selectedFiles.length + ' file' + (selectedFiles.length !== 1 ? 's' : '') + ' selected';
+        if (fileNameEl) fileNameEl.textContent = selectedFiles.length + ' file(s) ready';
+
+        selectedFiles.forEach(function (file, index) {
+          var card = document.createElement('div');
+          card.className = 'file-card';
+          card.innerHTML = '<div class="file-card-icon"><i class="fas ' + getFileIcon(file.name) + '"></i></div><div class="file-card-info"><div class="file-card-name" title="' + file.name.replace(/"/g,'&quot;') + '">' + file.name.replace(/</g,'&lt;') + '</div><div class="file-card-size">' + formatSize(file.size) + '</div></div><button class="file-card-remove" data-index="' + index + '" title="Remove"><i class="fas fa-times"></i></button>';
+          fileList.appendChild(card);
+        });
+
+        fileList.querySelectorAll('.file-card-remove').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var idx = parseInt(this.dataset.index);
+            selectedFiles.splice(idx, 1);
+            renderFiles();
+            if (selectedFiles.length === 0) { fileInput.value = ''; }
+          });
+        });
+      }
+
+      /* ---- File selection ---- */
+      if (chooseBtn) chooseBtn.addEventListener('click', function () { fileInput.click(); });
+
+      if (fileInput) {
+        fileInput.addEventListener('change', function () {
+          if (fileInput.files && fileInput.files.length > 0) {
+            for (var i = 0; i < fileInput.files.length; i++) {
+              selectedFiles.push(fileInput.files[i]);
+            }
+            renderFiles();
+            fileInput.value = '';
+          }
+        });
+      }
+
+      /* ---- Clear all ---- */
+      if (clearAllBtn) clearAllBtn.addEventListener('click', function () {
+        selectedFiles.length = 0;
+        renderFiles();
+        fileInput.value = '';
+        if (fileNameEl) fileNameEl.textContent = 'No file selected';
+        hideFileInfo();
+        if (clearBtn) clearBtn.classList.add('d-none');
+      });
+
+      /* ---- Override showFileInput to keep text input visible ---- */
+      window.showFileInput = function () {
+        if (msgInput) msgInput.focus();
+      };
+
+      /* ---- Clean up old stuff ---- */
+      if (fileInfoClear) {
+        fileInfoClear.addEventListener('click', function () {
+          selectedFiles.length = 0;
+          renderFiles();
+          fileInput.value = '';
+          if (fileNameEl) fileNameEl.textContent = 'No file selected';
+          hideFileInfo();
+          if (clearBtn) clearBtn.classList.add('d-none');
+        });
+      }
+    })();
+  </script>
+
+  <!-- File Upload Progress Overlay + Direct File Queue -->
+  <script>
+    (function () {
+      /* ---- Fix: ensure sendFileChunks always calls onComplete ---- */
+      var origSFC = window.sendFileChunks;
+      if (origSFC) {
+        window.sendFileChunks = function (messageId) {
+          var transfer = typeof activeTransfers !== 'undefined' && activeTransfers.get(messageId);
+          if (!transfer) {
+            console.warn('WaveLite: sendFileChunks — no transfer for', messageId);
+            if (typeof hideProgressBar === 'function') hideProgressBar(messageId);
+            if (typeof activeTransfers !== 'undefined') activeTransfers.delete(messageId);
+            if (typeof isSendingFile !== 'undefined') { isSendingFile = false; processNextFileInQueue(); }
+            return;
+          }
+          if (transfer.useSingleChannel && !dataChannel) {
+            console.warn('WaveLite: sendFileChunks — dataChannel not open for', messageId);
+            if (typeof hideProgressBar === 'function') hideProgressBar(messageId);
+            if (typeof activeTransfers !== 'undefined') activeTransfers.delete(messageId);
+            if (typeof isSendingFile !== 'undefined') { isSendingFile = false; processNextFileInQueue(); }
+            return;
+          }
+          try {
+            origSFC(messageId);
+          } catch (e) {
+            console.error('WaveLite: sendFileChunks exception:', e);
+            if (typeof hideProgressBar === 'function') hideProgressBar(messageId);
+            if (typeof activeTransfers !== 'undefined') activeTransfers.delete(messageId);
+            if (typeof isSendingFile !== 'undefined') { isSendingFile = false; processNextFileInQueue(); }
+          }
+        };
+      }
+
+      /* ---- Progress Ring + Overlay ---- */
+      var chatDisplay = document.getElementById('chat-display');
+      if (!chatDisplay) return;
+
+      var fileObs = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          m.addedNodes.forEach(function (node) {
+            if (node.nodeType !== 1 || !node.id || !node.id.startsWith('progress-')) return;
+            var mid = node.id.replace('progress-', '');
+            var target = document.querySelector('[data-message-id="' + mid + '"] .file-icon-box')
+                      || document.querySelector('[data-message-id="' + mid + '"]');
+
+            if (target) {
+              target.style.position = 'relative';
+              target.classList.add('file-uploading');
+              var ov = document.createElement('div');
+              ov.className = 'upload-overlay';
+              ov.setAttribute('data-progress-mid', mid);
+              ov.innerHTML = '<div class="upload-progress-ring"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fill" cx="50" cy="50" r="42" data-mid="' + mid + '"/></svg><span class="upload-percent" data-mid="' + mid + '">0%</span></div>';
+              target.appendChild(ov);
+              node.style.display = 'none';
+            } else {
+              node.classList.add('progress-premium');
+              enhanceIncomingFileCard(node, mid);
+            }
+          });
+        });
+      });
+      fileObs.observe(chatDisplay, { childList: true });
+
+      function enhanceIncomingFileCard(el, mid) {
+        var textEl = el.querySelector('.file-info, .file-name, .chat-message-text');
+        if (!textEl) return;
+        var name = textEl.textContent || 'file';
+        if (name.length > 80) name = name.slice(0, 80);
+        var ext = name.split('.').pop().toLowerCase();
+        var iconMap = { pdf:'fa-file-pdf', doc:'fa-file-word', docx:'fa-file-word', xls:'fa-file-excel', xlsx:'fa-file-excel', zip:'fa-file-zipper', rar:'fa-file-zipper', gz:'fa-file-zipper', jpg:'fa-file-image', jpeg:'fa-file-image', png:'fa-file-image', gif:'fa-file-image', webp:'fa-file-image', mp4:'fa-file-video', webm:'fa-file-video', mov:'fa-file-video', mp3:'fa-file-audio', wav:'fa-file-audio', ogg:'fa-file-audio', txt:'fa-file-lines', json:'fa-file-code', js:'fa-file-code', html:'fa-file-code', css:'fa-file-code' };
+        var icon = iconMap[ext] || 'fa-file';
+        var badge = document.createElement('div');
+        badge.className = 'file-type-badge';
+        badge.innerHTML = '<i class="fas ' + icon + '"></i>';
+        el.insertBefore(badge, el.firstChild);
+      }
+
+      /* ---- Progress bar overrides ---- */
+      var origUPB = window.updateProgressBar;
+      window.updateProgressBar = function (messageId, percentage) {
+        if (origUPB) origUPB(messageId, percentage);
+        var ring = document.querySelector('.ring-fill[data-mid="' + messageId + '"]');
+        var pct = document.querySelector('.upload-percent[data-mid="' + messageId + '"]');
+        var r = Math.min(100, Math.round(percentage));
+        if (ring) {
+          var rad = 42;
+          var circ = 2 * Math.PI * rad;
+          ring.style.strokeDasharray = circ;
+          ring.style.strokeDashoffset = circ - (r / 100) * circ;
+        }
+        if (pct) pct.textContent = r + '%';
+        var statusEl = document.querySelector('[data-message-id="' + messageId + '"] .file-status');
+        if (statusEl) statusEl.textContent = 'Receiving... ' + r + '%';
+      };
+
+      /* ---- Overlay removal — no file chaining needed (script.js owns the queue) ---- */
+      var origHPB = window.hideProgressBar;
+      window.hideProgressBar = function (messageId) {
+        var target = document.querySelector('[data-message-id="' + messageId + '"]');
+        if (target && target.classList.contains('chat-message')) {
+          var ov = target.querySelector('.upload-overlay');
+          if (ov) {
+            ov.classList.add('fade-out');
+            setTimeout(function () { ov.remove(); target.classList.remove('file-uploading'); }, 400);
+          }
+        }
+        if (origHPB) origHPB(messageId);
+      };
+
+      /* ---- Clear attachment panel ---- */
+      function clearAttachmentPanel() {
+        var panel = document.getElementById('file-attachment-panel');
+        var list = document.getElementById('file-list');
+        var badge = document.getElementById('file-count-badge');
+        var fn = document.getElementById('selected-file-name');
+        if (panel) panel.classList.add('d-none');
+        if (list) list.innerHTML = '';
+        if (badge) badge.textContent = '';
+        if (fn) fn.textContent = 'No file selected';
+      }
+
+      /* ---- Wire Send button — send all metadata upfront, then queue chunks ---- */
+      var sendBtn = document.getElementById('btn-send-text');
+      if (sendBtn) {
+        sendBtn.addEventListener('click', function () {
+          var src = window._wlSelectedFiles;
+          if (!src || src.length === 0) return;
+          var files = src.slice();
+          src.length = 0;
+          clearAttachmentPanel();
+          if (files.length === 0) return;
+
+          if (typeof activeTransfers === 'undefined' || typeof processNextFileInQueue === 'undefined' || typeof dataChannel === 'undefined') {
+            console.error('WaveLite: media send internals unavailable');
+            return;
+          }
+          if (!dataChannel || dataChannel.readyState !== 'open') {
+            console.error('WaveLite: dataChannel not open');
+            return;
+          }
+
+          var name = document.getElementById('chat-username').value || 'Anonymous';
+          var ts = Date.now();
+          var batchItems = [];
+
+          for (var i = 0; i < files.length; i++) {
+            var file = files[i];
+            var mid = ts + '-' + i;
+            var ti = nextTransferIndex++;
+            var useSingle = file.size < 1024 * 1024;
+            var numCh = mediaChannels.length;
+            var pSize = Math.ceil(file.size / numCh);
+            var cParts = [];
+            for (var c = 0; c < numCh; c++) {
+              var s = c * pSize;
+              var e = Math.min(s + pSize, file.size);
+              cParts[c] = [];
+              for (var off = s; off < e; off += 65536) {
+                cParts[c].push(file.slice(off, Math.min(off + 65536, e)));
+              }
+            }
+            activeTransfers.set(mid, {
+              file: file, fileName: file.name, fileSize: file.size,
+              fileType: file.type || 'application/octet-stream',
+              totalChunks: cParts.flat().length, chunkParts: cParts,
+              useSingleChannel: useSingle, transferIndex: ti
+            });
+            dataChannel.send(JSON.stringify({
+              type: 'file', name: name, messageId: mid,
+              fileName: file.name, fileSize: file.size,
+              fileType: file.type || 'application/octet-stream',
+              useSingleChannel: useSingle, transferIndex: ti
+            }));
+            var qid = 'queue-' + ts + '-' + i;
+            batchItems.push({ messageId: mid, queueId: qid, file: file });
+          }
+
+          pendingSendBatch = batchItems;
+
+          for (var j = 0; j < batchItems.length; j++) {
+            showQueuedProgress(batchItems[j].queueId, batchItems[j].file.name);
+          }
+
+          processNextFileInQueue();
+        });
+      }
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Manual - WaveLite Chat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .step-card {
+      position: relative;
+      padding-left: 60px;
+    }
+
+    .step-number {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--wl-blue), var(--wl-blue-light));
+      color: white;
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--wl-shadow-blue);
+    }
+
+    .step-card h6 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--wl-slate-800);
+      margin-bottom: 6px;
+    }
+
+    .step-card p {
+      font-size: 0.88rem;
+      color: var(--wl-slate-600);
+      line-height: 1.6;
+      margin: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="header scrolled">
+    <div class="page-nav">
+      <i class="fa-solid fa-angle-left back-icon" onclick="window.location.href='index.html'"></i>
+      <span><i class="fa-solid fa-book-open"></i>User Manual</span>
+    </div>
+  </header>
+
+  <div class="page-shell">
+    <div class="wave-bg">
+      <svg class="wave-1" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path fill="rgba(37,99,235,0.08)" d="M0,224L48,213.3C96,203,192,181,288,186.7C384,192,480,224,576,234.7C672,245,768,235,864,208C960,181,1056,139,1152,133.3C1248,128,1344,160,1392,176L1440,192L1440,320L0,320Z"/>
+      </svg>
+      <svg class="wave-2" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path fill="rgba(6,182,212,0.06)" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L0,320Z"/>
+      </svg>
+      <svg class="wave-3" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path fill="rgba(37,99,235,0.04)" d="M0,256L48,261.3C96,267,192,277,288,272C384,267,480,245,576,224C672,203,768,181,864,192C960,203,1056,245,1152,256C1248,267,1344,245,1392,234.7L1440,224L1440,320L0,320Z"/>
+      </svg>
+    </div>
+    <div class="landing-orb orb-1"></div>
+    <div class="landing-orb orb-2"></div>
+
+    <main class="container" style="max-width:580px; position:relative; z-index:2;">
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">1</span>
+        <h6>Open the App</h6>
+        <p>Navigate to the WaveLite homepage. No login or signup is required.</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">2</span>
+        <h6>Enter Peer ID</h6>
+        <p>Ask your friend to share their Peer ID or generate one for yourself. Input the Peer ID and click
+          <strong>Connect</strong> to start listening for a connection.</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">3</span>
+        <h6>Share Your Peer ID</h6>
+        <p>Click <strong>Connect</strong> to create an offer, then share the connection key with your friend via any
+          medium (email, chat).</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">4</span>
+        <h6>Connection Established</h6>
+        <p>Once both sides have entered each other's IDs correctly, a peer-to-peer connection is established
+          automatically.</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">5</span>
+        <h6>Start Chatting</h6>
+        <p>After connection, you can start messaging. Text, images, videos, audio files, documents, and even your
+          location can be shared instantly.</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">6</span>
+        <h6>Use Gemini AI (Optional)</h6>
+        <p>Click the AI button to switch to Gemini Assistant. You can ask it questions like a virtual chatbot. Save your
+          API key in Settings to use this feature.</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">7</span>
+        <h6>Theme & Settings</h6>
+        <p>Customize your experience using the Settings modal. Manage your profile, STUN servers, and more.</p>
+      </div>
+
+      <div class="page-section wl-card step-card mb-4">
+        <span class="step-number">8</span>
+        <h6>Exit or Reload</h6>
+        <p>Use the <strong>Refresh</strong> option in the <i class="fas fa-ellipsis-vertical"></i> menu to reset the
+          connection and return to the start screen.</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    var sections = document.querySelectorAll('.page-section');
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.15 });
+    sections.forEach(function (section) {
+      observer.observe(section);
+    });
+  </script>
+</body>
+
+</html>
