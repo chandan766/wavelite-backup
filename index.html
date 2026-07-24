@@ -29,23 +29,43 @@
     <button id="delete-all-btn" class="header-brand">
       <span id="headerBtnName"><i class="fa-solid fa-paper-plane"></i> WaveLite</span>
       <div id="status" class="header-status"></div>
+      <div class="secure-indicator d-none" id="secureIndicator">
+        <span class="secure-indicator-dot"></span>
+        <span class="secure-indicator-text">Secure</span>
+      </div>
     </button>
-    <div class="header-actions">
-      <button class="btn-icon" id="settingBtn" data-bs-toggle="modal" data-bs-target="#savePeerModal"
-        title="Settings">
-        <i class="fas fa-cog"></i>
-      </button>
-      <div class="dropdown">
-        <button class="btn-icon" id="infoDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="fas fa-ellipsis-vertical"></i>
+    <div class="header-actions" id="headerActions">
+      <div class="header-actions-home d-flex align-items-center" id="headerActionsHome">
+        <button class="btn-icon" id="settingBtn" data-bs-toggle="modal" data-bs-target="#savePeerModal"
+          title="Settings">
+          <i class="fas fa-cog"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end">
-          <li><a class="dropdown-item" href="#" id="reloadBtn"><i class="fas fa-rotate me-2"></i>Refresh</a></li>
-          <li><a class="dropdown-item" href="usermanual.html"><i class="fas fa-book me-2"></i>User Manual</a></li>
-          <li><a class="dropdown-item" href="feedback.html"><i class="fas fa-comment-dots me-2"></i>Feedback</a></li>
-          <li><a class="dropdown-item" href="faq.html"><i class="fas fa-question-circle me-2"></i>FAQ</a></li>
-          <li><a class="dropdown-item" href="about.html"><i class="fas fa-info-circle me-2"></i>About</a></li>
-        </ul>
+        <div class="dropdown">
+          <button class="btn-icon" id="infoDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fas fa-ellipsis-vertical"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" id="reloadBtn"><i class="fas fa-rotate me-2"></i>Refresh</a></li>
+            <li><a class="dropdown-item" href="usermanual.html"><i class="fas fa-book me-2"></i>User Manual</a></li>
+            <li><a class="dropdown-item" href="feedback.html"><i class="fas fa-comment-dots me-2"></i>Feedback</a></li>
+            <li><a class="dropdown-item" href="faq.html"><i class="fas fa-question-circle me-2"></i>FAQ</a></li>
+            <li><a class="dropdown-item" href="about.html"><i class="fas fa-info-circle me-2"></i>About</a></li>
+            <li><hr class="dropdown-divider d-none" id="devMenuDivider"></li>
+            <li><a class="dropdown-item d-none" href="developer.html" id="devMenuItem"><i class="fas fa-code me-2"></i>Developer</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="header-actions-chat d-none" id="headerActionsChat">
+        <button class="btn-icon secure-toggle-btn" id="secureToggleBtn" title="Toggle Secure Mode">
+          <i class="fas fa-lock" id="secureToggleIcon"></i>
+        </button>
+        <div class="secure-toggle-switch" id="secureToggleSwitch" title="Toggle Secure Mode">
+          <div class="secure-toggle-track" id="secureToggleTrack">
+            <div class="secure-toggle-thumb" id="secureToggleThumb"></div>
+          </div>
+        </div>
+        <span class="secure-label" id="secureLabel">OFF</span>
+        <div class="secure-encryption-hint d-none" id="secureHint">Encryption works only for text messages.</div>
       </div>
     </div>
   </header>
@@ -81,7 +101,7 @@
         </div>
         <span class="landing-logo-text">WaveLite</span>
       </div>
-      <p class="landing-tagline" id="landingTagline">Peer-to-peer messaging, reimagined</p>
+      <p class="landing-tagline" id="landingTagline">Peer-to-peer messaging, reimagined <span class="version-badge">v2.0.0</span></p>
 
       <!-- Connection Circle — The Signature Element -->
       <div class="connection-circle-wrapper">
@@ -281,64 +301,20 @@
 
           <hr style="border-color:var(--wl-border-subtle);margin:20px 0;">
 
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--wl-slate-400);margin:0;font-weight:700;">
-              <i class="fas fa-server me-1"></i> STUN Servers
-              <span class="text-success" id="stunSaveStatus" style="font-size:0.72rem;"></span>
-            </h6>
-            <button class="btn-icon" type="button" data-bs-toggle="collapse"
-              data-bs-target="#stunServerCollapse" aria-expanded="false"
-              aria-controls="stunServerCollapse" id="toggleStunBtn" style="width:30px;height:30px;">
-              <i id="stunToggleIcon" class="fas fa-chevron-down" style="font-size:0.75rem;"></i>
-            </button>
-          </div>
-          <div id="stunServerCollapse" class="collapse">
-            <div id="stunServerCheckboxes" style="display:flex;flex-direction:column;gap:8px;">
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:global.stun.twilio.com:3478" id="stun1">
-                <label class="form-check-label" for="stun1"
-                  style="font-size:0.82rem;">stun:global.stun.twilio.com:3478</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:stun.l.google.com:19302" id="stun2">
-                <label class="form-check-label" for="stun2"
-                  style="font-size:0.82rem;">stun.l.google.com:19302</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:stun1.l.google.com:19302" id="stun3">
-                <label class="form-check-label" for="stun3"
-                  style="font-size:0.82rem;">stun1.l.google.com:19302</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:stun2.l.google.com:19302" id="stun4">
-                <label class="form-check-label" for="stun4"
-                  style="font-size:0.82rem;">stun2.l.google.com:19302</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:stun3.l.google.com:19302" id="stun5">
-                <label class="form-check-label" for="stun5"
-                  style="font-size:0.82rem;">stun3.l.google.com:19302</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:stun4.l.google.com:19302" id="stun6">
-                <label class="form-check-label" for="stun6"
-                  style="font-size:0.82rem;">stun4.l.google.com:19302</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input stun-option" type="checkbox"
-                  value="stun:stun.stunprotocol.org:3478" id="stun7">
-                <label class="form-check-label" for="stun7"
-                  style="font-size:0.82rem;">stun.stunprotocol.org:3478</label>
-              </div>
+          <h6 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--wl-slate-400);margin-bottom:12px;font-weight:700;">
+            <i class="fas fa-palette me-1"></i> Theme
+          </h6>
+          <div class="mb-2">
+            <label class="form-label">Accent Color</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="color" id="themeColorPicker" class="form-control form-control-color" style="width:48px;height:40px;padding:3px;border-radius:var(--wl-r-sm);cursor:pointer;" value="#2563EB">
+              <span id="themeColorValue" style="font-size:0.82rem;color:var(--wl-text-secondary);font-family:monospace;">#2563EB</span>
+              <button class="btn btn-ghost btn-sm" id="resetThemeBtn" style="font-size:0.75rem;margin-left:auto;">
+                <i class="fas fa-undo me-1"></i>Reset Theme
+              </button>
             </div>
+            <span id="themeSaveStatus" class="text-success" style="font-size:0.72rem;margin-top:4px;display:block;"></span>
           </div>
-          <div id="stun-error" class="mt-2 text-danger small d-none">Please select at least 1 STUN server.</div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>

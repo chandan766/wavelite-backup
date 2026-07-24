@@ -98,7 +98,9 @@ async function handlePostRequest(request, env) {
     console.log('❌ Missing required field: type');
     return createErrorResponse('Missing required field: type');
   }
-  if (!peerId) {
+
+  // peerId is required for offer/answer/cleanup, not for encode/decode/metadata
+  if ((type === 'offer' || type === 'answer' || type === 'cleanup') && !peerId) {
     console.log('❌ Missing required field: peerId');
     return createErrorResponse('Missing required field: peerId');
   }
@@ -122,9 +124,13 @@ async function handlePostRequest(request, env) {
     case 'cleanup':
       const { cleanupType } = body;
       return await handleCleanup(peerId, env, cleanupType);
+    case 'encode':
+      return handleEncode(body);
+    case 'decode':
+      return handleDecode(body);
     default:
       console.log(`❌ Invalid type: ${type}`);
-      return createErrorResponse(`Invalid type: ${type}. Valid types are: offer, answer, cleanup`);
+      return createErrorResponse(`Invalid type: ${type}. Valid types are: offer, answer, cleanup, encode, decode`);
   }
 }
 
@@ -401,4 +407,185 @@ async function handleCleanup(peerId, env, cleanupType = null) {
     return createErrorResponse('Failed to cleanup signaling data', 500, error.message);
   }
 }
+
+// ============================================================
+// Metadata encoding for dictionary & shift
+// ------------------------------------------------------------
+// Encodes dictionary (1-10) and shift (1-30) into a short
+// opaque string that hides the raw values in transit.
+// Independent from Encode_Text / Decode_Text.
+// ============================================================
+
+const META_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const META_BASE = 62;
+const META_WIDTH = 4;
+
+function encodeMetadata(dictionary, shift) {
+  var val = (dictionary - 1) * 30 + (shift - 1);
+  var digits = [];
+  for (var i = 0; i < META_WIDTH; i++) {
+    digits.unshift(META_CHARS[val % META_BASE]);
+    val = Math.floor(val / META_BASE);
+  }
+  return digits.join('');
+}
+
+function decodeMetadata(encoded) {
+  var val = 0;
+  for (var i = 0; i < encoded.length; i++) {
+    val = val * META_BASE + META_CHARS.indexOf(encoded[i]);
+  }
+  return {
+    dictionary: Math.floor(val / 30) + 1,
+    shift: (val % 30) + 1
+  };
+}
+
+// Handle encode request — returns combined metadata-cipherText
+function handleEncode(body) {
+  try {
+    const { dictionary, shift, message } = body;
+    if (!dictionary || !shift || message === undefined) {
+      return createErrorResponse('Missing required fields: dictionary, shift, message');
+    }
+    var metadata = encodeMetadata(dictionary, shift);
+    var cipherText = Encode_Text(dictionary, shift, message);
+    return createSuccessResponse({ encoded: metadata + '-' + cipherText });
+  } catch (error) {
+    return createErrorResponse('Encode failed', 500, error.message);
+  }
+}
+
+// Handle decode request — accepts combined metadata-cipherText
+function handleDecode(body) {
+  try {
+    var combined = body.message;
+    if (!combined) {
+      return createErrorResponse('Missing required field: message');
+    }
+    var parts = combined.split('-');
+    if (parts.length < 2) {
+      return createErrorResponse('Invalid message format');
+    }
+    var metadata = parts[0];
+    var cipherText = parts.slice(1).join('-');
+    var result = decodeMetadata(metadata);
+    var decoded = Decode_Text(result.dictionary, result.shift, cipherText);
+    return createSuccessResponse({ decoded: decoded });
+  } catch (error) {
+    return createErrorResponse('Decode failed', 500, error.message);
+  }
+}
+
+// ============================================================
+// WaveLite Chat — Text Encryption (Encode_Text / Decode_Text)
+// ------------------------------------------------------------
+// Works for ANY language (English, Hindi, Arabic, CJK, emoji,
+// punctuation, etc.) by operating directly on Unicode code
+// points. Output is always plain, readable alphanumeric text
+// (A-Z, a-z, 0-9), since each input character expands into a
+// fixed 4-character base-62 block.
+//
+// IMPORTANT: The DICTIONARY_ALPHABET and DICTIONARY_OFFSET
+// values below must NEVER change once deployed — changing them
+// will make it impossible to decode previously sent messages.
+// ============================================================
+
+const SURROGATE_START = 0xD800;
+const SURROGATE_LEN   = 0x800;
+const MAX_CODEPOINT   = 0x10FFFF;
+const TOTAL_VALID     = (MAX_CODEPOINT + 1) - SURROGATE_LEN;
+
+const BASE  = 62;
+const WIDTH = 4;
+
+const DICTIONARY_ALPHABET = {
+  1:  "bKhz1JQHpRe3Gky8mvwxYa4iAND2jscXOdP6VrZtLf9BSCF5qToUEM07nWlguI",
+  2:  "S9LWa4GYljwAUC7rZvBozx1nuJpkysmt85cfD3R2EgIPq0XMheiKFOTbQVdN6H",
+  3:  "PtIqCFSj1kEuXNsbHOpogD9zMGmfcVWi8BnaLv43dQ2ywArK0hZ6YJTRl7eUx5",
+  4:  "lvGrFBnw4EyeUuzHCLNbpZJQYqWdt8m6iDagRKMsS0f5Xhk913AxPOTojc7I2V",
+  5:  "Rri3Qa84qlgADMLpho6EFt9kj07b5vXsYSPK2TONeHwxBcIzunZJmWVdUyGf1C",
+  6:  "2L7RoI0wQcbhHe6KzpBqFZun5lCPVTm3WsfA4idYvkxGUXgN8JtDySrOMaE1j9",
+  7:  "ZPV4uwbqtBkWgeLHoTFIamR6lQYf0EyprdnKUjJ9D38xAiGvs75cShX2CMO1zN",
+  8:  "7VGJkhSRbP1vDZ89ndmMAKFpuqyoi0LH3jCBYfXIg54NcewazlrWsU6OQETx2t",
+  9:  "qIACnwcuj82QloM0XmLkOVJUzWtBiN1db46aRgy9ZvrsFYKEeHTPGhpSfx5D73",
+  10: "svrxIitf6lZQ7REunNP0HoAby429kqCBWLjpY8GhV5FJOKmde3XTgczDSMU1wa",
+};
+
+const DICTIONARY_OFFSET = {
+  1: 50000, 2: 120000, 3: 210000, 4: 300000, 5: 400000,
+  6: 500000, 7: 600000, 8: 700000, 9: 800000, 10: 900000,
+};
+
+const REVERSE_LOOKUP = {};
+for (const key of Object.keys(DICTIONARY_ALPHABET)) {
+  const alphabet = DICTIONARY_ALPHABET[key];
+  const map = {};
+  for (let i = 0; i < alphabet.length; i++) {
+    map[alphabet[i]] = i;
+  }
+  REVERSE_LOOKUP[key] = map;
+}
+
+function toLinear(cp) {
+  return cp < SURROGATE_START ? cp : cp - SURROGATE_LEN;
+}
+
+function fromLinear(idx) {
+  return idx < SURROGATE_START ? idx : idx + SURROGATE_LEN;
+}
+
+function toBase62Padded(num, alphabet) {
+  const digits = [];
+  for (let i = 0; i < WIDTH; i++) {
+    digits.unshift(alphabet[num % BASE]);
+    num = Math.floor(num / BASE);
+  }
+  return digits.join('');
+}
+
+function fromBase62(str, reverseMap) {
+  let num = 0;
+  for (const ch of str) {
+    num = num * BASE + reverseMap[ch];
+  }
+  return num;
+}
+
+function Encode_Text(dictionary, shift, msg) {
+  const alphabet = DICTIONARY_ALPHABET[dictionary];
+  const offset = DICTIONARY_OFFSET[dictionary];
+  if (!alphabet) throw new Error(`Invalid dictionary: ${dictionary}`);
+
+  let result = '';
+  for (const ch of msg) {
+    const cp = ch.codePointAt(0);
+    const idx = toLinear(cp);
+    const combined = (idx + shift + offset) % TOTAL_VALID;
+    result += toBase62Padded(combined, alphabet);
+  }
+  return result;
+}
+
+function Decode_Text(dictionary, shift, msg) {
+  const reverseMap = REVERSE_LOOKUP[dictionary];
+  const offset = DICTIONARY_OFFSET[dictionary];
+  if (!reverseMap) throw new Error(`Invalid dictionary: ${dictionary}`);
+  if (msg.length % WIDTH !== 0) {
+    throw new Error('Encoded message length must be a multiple of 4');
+  }
+
+  let result = '';
+  for (let i = 0; i < msg.length; i += WIDTH) {
+    const chunk = msg.substring(i, i + WIDTH);
+    const combined = fromBase62(chunk, reverseMap);
+    const raw = combined - shift - offset;
+    const idx = ((raw % TOTAL_VALID) + TOTAL_VALID) % TOTAL_VALID;
+    const cp = fromLinear(idx);
+    result += String.fromCodePoint(cp);
+  }
+  return result;
+}
+
+export { Encode_Text, Decode_Text };
 

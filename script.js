@@ -20,6 +20,16 @@ const CHUNK_SIZE = 65536;
 const BUFFER_THRESHOLD = 262144;
 const ACK_TIMEOUT = 20000;
 
+let secureEnabled = !1;
+let isUsingRelay = !1;
+
+const ENCODE_DECODE_URL = SIGNALING_URL;
+
+const WL_DEFAULT_BLUE = "#2563EB";
+const WL_DEFAULT_CYAN = "#06B6D4";
+let wlCustomThemeColor = null;
+let wlSecureSyncActive = !1;
+
 let fileReader = new FileReader();
 let currentFile = null;
 let retryCounts = new Map();
@@ -30,6 +40,7 @@ const receiverTransferIndexMap = new Map();
 let pendingSendBatch = [];
 let ackSafetyTimeouts = new Map();
 let currentReceivingMessageId = null;
+let cancelledTransfers = new Set();
 
 $(document).ready(() => {
   let savedProfilePeerId = localStorage.getItem("peerIds") || "";
@@ -110,24 +121,50 @@ $(document).ready(() => {
     location.reload();
   });
 
-  $("#btn-send-text").click(() => {
+  $("#btn-send-text").click(async () => {
     const name = $("#chat-username").val() || "Anonymous";
-    const message = $("#chat-message").val();
+    const rawMessage = $("#chat-message").val();
     const messageId = Date.now().toString();
 
-    if (message && dataChannel && dataChannel.readyState === "open") {
-      console.log("Sending text message, dataChannel state:", dataChannel.readyState);
-      try {
-        dataChannel.send(JSON.stringify({ type: "text", name, message, messageId }));
-        displayMessage(name, message, !0, "text", null, messageId, "sent");
-        $("#chat-message").val("").focus();
-      } catch (error) {
-        console.error("Error sending text message:", error);
-        showAlert("Failed to send message. Please try again.");
-      }
-    } else {
+    if (!rawMessage || !dataChannel || dataChannel.readyState !== "open") {
       console.warn("Cannot send text, dataChannel state:", dataChannel ? dataChannel.readyState : "undefined");
       showAlert("Please wait until the connection is established before sending a message.");
+      return;
+    }
+
+    try {
+      let payload;
+      if (secureEnabled) {
+        const dictionary = Math.floor(Math.random() * 10) + 1;
+        const shift = Math.floor(Math.random() * 30) + 1;
+        const encrypted = await callEncode(dictionary, shift, rawMessage);
+        if (!encrypted) {
+          showAlert("Encryption failed — check console for details. Message not sent.");
+          return;
+        }
+        payload = JSON.stringify({
+          type: "text",
+          message: encrypted,
+          encrypted: !0,
+          messageId,
+          sender: name
+        });
+      } else {
+        payload = JSON.stringify({
+          type: "text",
+          message: rawMessage,
+          encrypted: !1,
+          messageId,
+          sender: name
+        });
+      }
+
+      dataChannel.send(payload);
+      displayMessage(name, rawMessage, !0, "text", null, messageId, "sent");
+      $("#chat-message").val("").focus();
+    } catch (error) {
+      console.error("Error sending text message:", error);
+      showAlert("Failed to send message. Please try again.");
     }
   });
 
@@ -223,25 +260,12 @@ $(document).ready(() => {
       $("#peerNameToSave").val(savedPeersName);
     }
 
-    loadStunSettings();
     loadApiKey();
   });
 
-  $(document).on("change", ".stun-option", () => {
-    const selected = $(".stun-option:checked").map(function () {
-      return this.value;
-    }).get();
-
-    if (selected.length < 1) {
-      $("#stun-error").removeClass("d-none");
-    } else {
-      $("#stun-error").addClass("d-none");
-      localStorage.setItem("selectedStunServers", JSON.stringify(selected));
-      $("#stunSaveStatus").text(" ( Saved Successfully! )");
-      setTimeout(() => {
-        $("#stunSaveStatus").text("");
-      }, 3000);
-    }
+  $(document).on("click", ".cancel-upload-btn", function () {
+    var messageId = $(this).data("mid");
+    if (messageId) cancelFileTransfer(messageId);
   });
 
   let hasPrompted = !1;
@@ -312,6 +336,73 @@ $(document).ready(() => {
       return;
     }
   }, 3000);
+
+  /* ---- Secure Toggle ---- */
+  function toggleSecure() {
+    const newState = !secureEnabled;
+    setSecureState(newState, !1);
+    sendSecureState(newState);
+  }
+  $("#secureToggleBtn, #secureToggleSwitch").on("click", toggleSecure);
+
+  /* ---- Override reload to reset navbar ---- */
+  const origReloadClick = $("#reloadBtn").off("click");
+  $("#reloadBtn").on("click", function () {
+    updateNavbarForHome();
+    location.reload();
+  });
+
+  /* ---- Override disconnect to reset navbar ---- */
+  $(document).on("click", "#peerIdSubmit:contains('Disconnect')", function () {
+    updateNavbarForHome();
+  });
+
+  /* ---- 3-Tap Gesture: Enable Developer Mode ---- */
+  var devTapCount = 0, devTapTimer = null;
+  $(document).on("click", ".landing-logo-text", function () {
+    devTapCount++;
+    if (devTapTimer) clearTimeout(devTapTimer);
+    devTapTimer = setTimeout(function () { devTapCount = 0; }, 2000);
+    if (devTapCount >= 3) {
+      devTapCount = 0;
+      var current = isDevModeEnabled();
+      localStorage.setItem("wl_devMode", current ? "false" : "true");
+      setDevMenuVisibility(!current);
+      showAlert(current ? "Developer Mode Disabled" : "Developer Mode Enabled", !1);
+    }
+  });
+
+  /* ---- Theme Initialization ---- */
+  loadTheme();
+  initDevMode();
+  applySecureSyncTheme();
+
+  /* ---- Color Picker ---- */
+  $("#themeColorPicker").on("input", function () {
+    var color = $(this).val();
+    $("#themeColorValue").text(color);
+    localStorage.setItem("wl_themeColor", color);
+    applyThemeColor(color);
+    applySecureSyncTheme();
+    var st = document.getElementById('themeSaveStatus');
+    if (st) { st.textContent = 'Theme applied'; setTimeout(function(){st.textContent='';},2000); }
+  });
+
+  /* ---- Reset Theme ---- */
+  $("#resetThemeBtn").click(function () {
+    resetTheme();
+    applySecureSyncTheme();
+  });
+
+  /* ---- PostMessage listener (developer page cross-tab sync) ---- */
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "wl_devModeChanged") {
+      setDevMenuVisibility(e.data.enabled);
+    }
+    if (e.data && e.data.type === "wl_secureSyncChanged") {
+      applySecureSyncTheme();
+    }
+  });
 });
 
 async function startConnection(peerId, mode = "connect") {
@@ -466,12 +557,48 @@ async function setupAnswerer(offerEntry) {
 }
 
 function createPeerConnection() {
-  const savedStuns = JSON.parse(localStorage.getItem("selectedStunServers") || "[]");
-  const stunServers = savedStuns.length >= 1 ? savedStuns : ["stun:global.stun.twilio.com:3478"];
+  const stunEnabled = localStorage.getItem("wl_stunEnabled") !== "false";
+  const turnEnabled = localStorage.getItem("wl_turnEnabled") !== "false";
+  const iceServers = [];
+
+  if (stunEnabled) {
+    const savedStuns = JSON.parse(localStorage.getItem("selectedStunServers") || "[]");
+    const stunServers = savedStuns.length >= 1 ? savedStuns : ["stun:global.stun.twilio.com:3478"];
+    stunServers.forEach(function (url) { iceServers.push({ urls: url }); });
+  }
+
+  if (turnEnabled) {
+    const savedTurnUrl = localStorage.getItem("turnServerUrl") || "";
+    if (savedTurnUrl) {
+      const turnConfig = { urls: savedTurnUrl };
+      const savedTurnUser = localStorage.getItem("turnServerUser") || "";
+      const savedTurnPass = localStorage.getItem("turnServerPass") || "";
+      if (savedTurnUser && savedTurnPass) {
+        turnConfig.username = savedTurnUser;
+        turnConfig.credential = savedTurnPass;
+      }
+      iceServers.push(turnConfig);
+    }
+  }
+
+  if (iceServers.length === 0) {
+    iceServers.push({ urls: "stun:global.stun.twilio.com:3478" });
+  }
+
   const pc = new RTCPeerConnection({
-    iceServers: stunServers.map((url) => ({ urls: url })),
+    iceServers,
     iceCandidatePoolSize: 0,
   });
+
+  isUsingRelay = !1;
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate && e.candidate.candidate) {
+      if (e.candidate.candidate.indexOf("typ relay") !== -1) {
+        isUsingRelay = !0;
+      }
+    }
+  };
 
   pc.oniceconnectionstatechange = () => {
     console.log("ICE connection state:", pc.iceConnectionState);
@@ -569,6 +696,145 @@ async function fetchSDP(peerId, role) {
     console.error(`❌ Failed to fetch ${role} SDP for peerId: ${peerId}:`, e);
     return null;
   }
+}
+
+async function callEncode(dictionary, shift, message) {
+  try {
+    const res = await fetch(ENCODE_DECODE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'encode', dictionary, shift, message })
+    });
+    const data = await res.json();
+    if (data.encoded !== undefined) return data.encoded;
+    console.error('Encode failed:', res.status, data.error, data.details || '');
+    throw new Error(data.error || 'Encode failed');
+  } catch (e) {
+    console.error('Encode error:', e.message);
+    return null;
+  }
+}
+
+async function callDecode(message) {
+  try {
+    const res = await fetch(ENCODE_DECODE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'decode', message })
+    });
+    const data = await res.json();
+    if (data.decoded !== undefined) return data.decoded;
+    console.error('Decode failed:', res.status, data.error, data.details || '');
+    throw new Error(data.error || 'Decode failed');
+  } catch (e) {
+    console.error('Decode error:', e.message);
+    return null;
+  }
+}
+
+/* ---- Color utilities for theme system ---- */
+function hexToHsl(hex) {
+  let r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+  let max=Math.max(r,g,b), min=Math.min(r,g,b), h,s,l=(max+min)/2;
+  if(max===min) { h=s=0; } else {
+    let d=max-min;
+    s=l>0.5?d/(2-max-min):d/(max+min);
+    switch(max){case r: h=((g-b)/d+(g<b?6:0))/6; break; case g: h=((b-r)/d+2)/6; break; case b: h=((r-g)/d+4)/6; break;}
+  }
+  return { h:Math.round(h*360), s:Math.round(s*100), l:Math.round(l*100) };
+}
+
+function hslToHex(h,s,l) {
+  s/=100; l/=100;
+  let c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2, r,g,b;
+  if(h<60){r=c;g=x;b=0}else if(h<120){r=x;g=c;b=0}else if(h<180){r=0;g=c;b=x}else if(h<240){r=0;g=x;b=c}else if(h<300){r=x;g=0;b=c}else{r=c;g=0;b=x}
+  let toHex=(n)=>Math.round((n+m)*255).toString(16).padStart(2,'0');
+  return '#'+toHex(r)+toHex(g)+toHex(b);
+}
+
+function lightenColor(hex,amt){
+  let hsl=hexToHsl(hex);
+  hsl.l=Math.min(100,hsl.l+amt);
+  return hslToHex(hsl.h,hsl.s,hsl.l);
+}
+
+function darkenColor(hex,amt){
+  let hsl=hexToHsl(hex);
+  hsl.l=Math.max(0,hsl.l-amt);
+  return hslToHex(hsl.h,hsl.s,hsl.l);
+}
+
+function shiftHue(hex,deg){
+  let hsl=hexToHsl(hex);
+  hsl.h=(hsl.h+deg+360)%360;
+  return hslToHex(hsl.h,hsl.s,hsl.l);
+}
+
+/* ---- Theme system ---- */
+function applyThemeColor(baseHex) {
+  wlCustomThemeColor = baseHex;
+  const root = document.documentElement;
+  const blue = baseHex || WL_DEFAULT_BLUE;
+
+  let finalBlue = blue, finalCyan = WL_DEFAULT_CYAN;
+  if (wlSecureSyncActive) {
+    finalBlue = shiftHue(blue, 15);
+    finalCyan = shiftHue(WL_DEFAULT_CYAN, 15);
+  }
+
+  root.style.setProperty('--wl-blue', finalBlue);
+  root.style.setProperty('--wl-blue-light', lightenColor(finalBlue, 8));
+  root.style.setProperty('--wl-blue-soft', lightenColor(finalBlue, 42));
+  root.style.setProperty('--wl-blue-pale', lightenColor(finalBlue, 62));
+  root.style.setProperty('--wl-blue-bg', finalBlue + '14');
+  root.style.setProperty('--wl-blue-hover', darkenColor(finalBlue, 10));
+  root.style.setProperty('--wl-cyan', finalCyan);
+  root.style.setProperty('--wl-cyan-soft', lightenColor(finalCyan, 38));
+  root.style.setProperty('--wl-shadow-blue', `0 8px 32px ${finalBlue}29`);
+
+  const picker = document.getElementById('themeColorPicker');
+  const value = document.getElementById('themeColorValue');
+  if (picker) picker.value = baseHex || WL_DEFAULT_BLUE;
+  if (value) value.textContent = baseHex || WL_DEFAULT_BLUE;
+}
+
+function resetTheme() {
+  localStorage.removeItem('wl_themeColor');
+  wlCustomThemeColor = null;
+  applyThemeColor(WL_DEFAULT_BLUE);
+  const status = document.getElementById('themeSaveStatus');
+  if (status) { status.textContent = 'Theme reset to default'; setTimeout(function(){status.textContent='';},2000); }
+}
+
+function loadTheme() {
+  const saved = localStorage.getItem('wl_themeColor');
+  applyThemeColor(saved || WL_DEFAULT_BLUE);
+}
+
+/* ---- Developer Mode ---- */
+function isDevModeEnabled() {
+  return localStorage.getItem('wl_devMode') === 'true';
+}
+
+function setDevMenuVisibility(show) {
+  const item = document.getElementById('devMenuItem');
+  const divider = document.getElementById('devMenuDivider');
+  if (item) item.classList.toggle('d-none', !show);
+  if (divider) divider.classList.toggle('d-none', !show);
+}
+
+function initDevMode() {
+  setDevMenuVisibility(isDevModeEnabled());
+}
+
+/* ---- Secure Sync Preference ---- */
+function isSecureSyncEnabled() {
+  return localStorage.getItem('wl_secureSync') !== 'false';
+}
+
+function applySecureSyncTheme() {
+  wlSecureSyncActive = isSecureSyncEnabled();
+  applyThemeColor(wlCustomThemeColor || localStorage.getItem('wl_themeColor') || WL_DEFAULT_BLUE);
 }
 
 function setupDataChannel() {
@@ -681,7 +947,27 @@ function setupDataChannel() {
       const msg = JSON.parse(e.data);
 
       if (msg.type === "text") {
-        displayMessage(msg.name, msg.message, !1, "text", null, msg.messageId, "delivered");
+        const sender = msg.sender || msg.name || "Peer";
+        (async () => {
+          let displayText = msg.message;
+          let encryptedMeta = null;
+
+          if (msg.encrypted) {
+            if (secureEnabled) {
+              var decoded = await callDecode(msg.message);
+              if (decoded !== null) {
+                displayText = decoded;
+              } else {
+                displayText = "[Decryption failed — message cannot be displayed]";
+              }
+            } else {
+              encryptedMeta = msg.messageId;
+            }
+          }
+          displayMessage(sender, displayText, !1, "text", null, msg.messageId, "delivered", null, null, encryptedMeta);
+        })();
+      } else if (msg.type === "secure_state") {
+        setSecureState(msg.enabled, !0);
       } else if (msg.type === "location") {
         displayMessage(msg.name || "Peer", msg, !1, "location", null, msg.messageId, "delivered");
       } else if (msg.type === "file") {
@@ -740,9 +1026,14 @@ function setupDataChannel() {
         }
         console.log(`Received file metadata for ${msg.fileName}`);
       } else if (msg.type === "resend_request") {
+        if (cancelledTransfers.has(msg.messageId)) return;
         console.log(`🔁 Resend request for ${msg.messageId} [${msg.majorIndex}-${msg.chunkIndex}]`);
         resendFileChunk(msg.messageId, msg.majorIndex, msg.chunkIndex);
       } else if (msg.type === "file_ack") {
+        if (cancelledTransfers.has(msg.messageId)) {
+          cancelledTransfers.delete(msg.messageId);
+          return;
+        }
         console.log(`✅ Received file_ack for messageId: ${msg.messageId}`);
         if (ackSafetyTimeouts.has(msg.messageId)) {
           clearTimeout(ackSafetyTimeouts.get(msg.messageId));
@@ -756,6 +1047,49 @@ function setupDataChannel() {
         retryCounts.delete(msg.messageId);
         isSendingFile = !1;
         processNextFileInQueue();
+      } else if (msg.type === "file_cancel") {
+        console.log("Received file_cancel for messageId:", msg.messageId);
+        var rTransfer = receivedTransfers.get(msg.messageId);
+        var mcTransfer = mediaReceivingChunks[msg.messageId];
+        if (!rTransfer && !mcTransfer) return;
+        if (rTransfer) {
+          clearTimeout(rTransfer.timeoutId);
+          receivedTransfers.delete(msg.messageId);
+          retryCounts.delete(msg.messageId);
+          if (rTransfer.transferIndex) receiverTransferIndexMap.delete(rTransfer.transferIndex);
+        }
+        if (mcTransfer) {
+          if (mcTransfer.resendIntervalId) clearInterval(mcTransfer.resendIntervalId);
+          delete mediaReceivingChunks[msg.messageId];
+          if (mcTransfer.transferIndex) receiverTransferIndexMap.delete(mcTransfer.transferIndex);
+        }
+        hideProgressBar(msg.messageId);
+        var target = document.querySelector('[data-message-id="' + msg.messageId + '"]');
+        if (target) {
+          target.removeAttribute("data-status");
+          var ov = target.querySelector(".upload-overlay");
+          if (ov) { ov.remove(); target.classList.remove("file-uploading"); }
+          var statusEl = target.querySelector(".file-status");
+          if (statusEl) {
+            statusEl.innerHTML = '<i class="fas fa-exclamation-triangle text-danger me-1"></i> Cancelled';
+            statusEl.style.color = "#dc3545";
+          }
+          var downloadBtn = target.querySelector('a[download]');
+          if (downloadBtn) {
+            downloadBtn.removeAttribute("href");
+            downloadBtn.classList.add("disabled", "text-muted");
+            downloadBtn.innerHTML = '<i class="fas fa-ban me-2"></i>Cancelled';
+          }
+        }
+        if (currentReceivingMessageId === msg.messageId) {
+          currentReceivingMessageId = null;
+          var nextWaiting = document.querySelector('[data-status="waiting"]');
+          if (nextWaiting) {
+            var nextMid = nextWaiting.getAttribute("data-message-id");
+            nextWaiting.setAttribute("data-status", "receiving");
+            showProgressBar(nextMid, false);
+          }
+        }
       } else if (msg.type === "username") {
         console.log("Received peer username:", msg.name);
         $("#headerBtnName").text(msg.name).addClass("text-capitalize");
@@ -784,6 +1118,7 @@ function setupDataChannel() {
     pendingSendBatch = [];
     ackSafetyTimeouts.forEach(function(t) { clearTimeout(t); });
     ackSafetyTimeouts.clear();
+    cancelledTransfers.clear();
     isSendingFile = !1;
     currentReceivingMessageId = null;
   };
@@ -930,8 +1265,14 @@ function sendFileChunks(messageId) {
     let currentChunk = 0;
 
     const sendChunk = () => {
+      if (!activeTransfers.get(messageId) || activeTransfers.get(messageId)?.cancelled) {
+        return;
+      }
+
       if (currentChunk >= totalChunks) {
         console.log("✅ File sending complete (single channel) for messageId:", messageId);
+        var cb = document.querySelector('#progress-' + messageId + ' .cancel-upload-btn');
+        if (cb) cb.remove();
         updateProgressBar(messageId, 99);
         var progressEl = document.querySelector('#progress-' + messageId + ' .progress-percentage');
         if (progressEl) progressEl.textContent = 'Finalizing...';
@@ -1032,6 +1373,10 @@ function sendFileChunks(messageId) {
     const sendNext = () => {
       if (subIndex >= partChunks.length) return;
 
+      if (!activeTransfers.get(messageId) || activeTransfers.get(messageId)?.cancelled) {
+        return;
+      }
+
       const channel = mediaChannels[majorIndex];
 
       if (!channel || channel.readyState !== "open") {
@@ -1093,8 +1438,14 @@ function sendFileChunks(messageId) {
   });
 
   const checkComplete = setInterval(() => {
+    if (!activeTransfers.get(messageId) || activeTransfers.get(messageId)?.cancelled) {
+      clearInterval(checkComplete);
+      return;
+    }
     if (totalSentChunks >= totalSubChunks) {
       clearInterval(checkComplete);
+      var cb = document.querySelector('#progress-' + messageId + ' .cancel-upload-btn');
+      if (cb) cb.remove();
       console.log("✅ File sending complete for messageId:", messageId);
       updateProgressBar(messageId, 99);
       var progressEl = document.querySelector('#progress-' + messageId + ' .progress-percentage');
@@ -1110,6 +1461,43 @@ function sendFileChunks(messageId) {
       }, ACK_TIMEOUT));
     }
   }, 300);
+}
+
+function updateProgressBarCancelled(messageId) {
+  var el = document.getElementById("progress-" + messageId);
+  if (!el) return;
+  var bar = el.querySelector(".progress-bar");
+  if (bar) {
+    bar.className = "progress-bar bg-danger";
+    bar.style.width = "100%";
+    bar.style.fontSize = "16px";
+    bar.style.lineHeight = "30px";
+    var span = bar.querySelector("span");
+    if (span) span.innerHTML = '<i class="fas fa-times-circle me-2"></i>Cancelled';
+  }
+  var cancelBtn = el.querySelector(".cancel-upload-btn");
+  if (cancelBtn) cancelBtn.remove();
+}
+
+function cancelFileTransfer(messageId) {
+  var transfer = activeTransfers.get(messageId);
+  if (!transfer) return;
+  transfer.cancelled = true;
+  activeTransfers.delete(messageId);
+  retryCounts.delete(messageId);
+  cancelledTransfers.add(messageId);
+  if (ackSafetyTimeouts.has(messageId)) {
+    clearTimeout(ackSafetyTimeouts.get(messageId));
+    ackSafetyTimeouts.delete(messageId);
+  }
+  updateProgressBarCancelled(messageId);
+  try {
+    dataChannel.send(JSON.stringify({ type: "file_cancel", messageId: messageId }));
+  } catch (e) {
+    console.warn("Could not send cancel notification:", e.message);
+  }
+  isSendingFile = false;
+  processNextFileInQueue();
 }
 
 function resendFileChunk(messageId, majorIndex, chunkIndex) {
@@ -1170,12 +1558,17 @@ function showProgressBar(messageId, isSender) {
     fileName = receivedTransfers.get(messageId).fileInfo.fileName;
   }
 
+  var cancelBtnHtml = isSender ? '<button class="btn btn-sm btn-link text-danger p-0 border-0 cancel-upload-btn" data-mid="' + messageId + '" title="Cancel upload" style="font-size:16px;line-height:1;text-decoration:none;"><i class="fas fa-times-circle"></i></button>' : '';
+
   $("#chat-display").append(`
     <div class="chat-message ${alignClass} px-3" id="progress-${messageId}">
-      <div class="file-name mt-2" style="font-size: 14px; font-weight: 500;">${truncateName(
-        fileName,
-        25
-      )}</div>
+      <div class="d-flex justify-content-between align-items-center mt-2">
+        <div class="file-name" style="font-size: 14px; font-weight: 500;">${truncateName(
+          fileName,
+          25
+        )}</div>
+        ${cancelBtnHtml}
+      </div>
       <div class="progress mt-2" style="height: 30px;">
         <div class="progress-bar progress-bar-striped progress-bar-animated bg-info" 
              role="progressbar" 
@@ -1229,11 +1622,12 @@ function transitionToChat() {
     $("#login-section").removeClass("d-flex").addClass("d-none");
     $("#chat-section").removeClass("d-none");
     $("#peerIdSubmit").prop("disabled", !1).text("Disconnect");
+    updateNavbarForChat();
     console.log("Transitioned to chat UI");
   }
 }
 
-function displayMessage(name, content, isSelf, type, file, messageId, status, fileType = null, fileSize = null) {
+function displayMessage(name, content, isSelf, type, file, messageId, status, fileType = null, fileSize = null, encryptedMeta = null) {
   const alignClass = isSelf ? "self" : "other";
   const statusIcon = isSelf
     ? `<span class="status-icon  ms-2" style="color: var(--wl-neon);"><i class="fas fa-check-double"></i></span>`
@@ -1348,7 +1742,11 @@ function displayMessage(name, content, isSelf, type, file, messageId, status, fi
 
   try {
     var existing = document.querySelector('[data-message-id="' + messageId + '"]');
-    var newBubble = $('<div class="chat-message ' + alignClass + ' px-3" data-message-id="' + messageId + '">' +
+    var encryptedAttrs = '';
+    if (encryptedMeta) {
+      encryptedAttrs = ' data-encrypted="true" data-msg-id="' + encryptedMeta + '"';
+    }
+    var newBubble = $('<div class="chat-message ' + alignClass + ' px-3" data-message-id="' + messageId + '"' + encryptedAttrs + '>' +
       '<div class="message py-1" style="font-size:12px;font-weight:450;">' + messageContent + '</div>' +
       '<div class="message-meta d-flex justify-content-end border-top border-secondary mt-2">' +
       '<span class="timestamp text-end" style="font-size:10px;">' +
@@ -1457,16 +1855,6 @@ async function startJoinConnection(peerId) {
   console.log(`⏰ Started polling for offers (timeout: ${CONNECTION_TIMEOUT / 1000}s, interval: 3s)`);
 }
 
-function loadStunSettings() {
-  const defaultStuns = ["stun:global.stun.twilio.com:3478"];
-  const savedStuns = JSON.parse(localStorage.getItem("selectedStunServers") || "[]");
-  const selected = savedStuns.length >= 1 ? savedStuns : defaultStuns;
-
-  $(".stun-option").each(function () {
-    $(this).prop("checked", selected.includes(this.value));
-  });
-}
-
 function updateConnectionStatus(message, percent, isFinal = !1) {
   $("#connectionStatusPanel").removeClass("d-none");
   $("#connectionStatusText").text(message);
@@ -1520,14 +1908,31 @@ function togglePlayPause(containerId) {
   }
 }
 
+function checkRelayFileLimit(fileSize) {
+  if (isUsingRelay && fileSize > 50 * 1024 * 1024) {
+    showAlert("TURN relay active — file transfers limited to 50 MB.", !0);
+    return !1;
+  }
+  return !0;
+}
+
 function processNextFileInQueue() {
   if (pendingSendBatch.length > 0) {
     var item = pendingSendBatch.shift();
+    const transfer = activeTransfers.get(item.messageId);
+    const fileSize = transfer?.fileSize || item.file.size;
+
+    if (!checkRelayFileLimit(fileSize)) {
+      isSendingFile = !1;
+      if (transfer) activeTransfers.delete(item.messageId);
+      processNextFileInQueue();
+      return;
+    }
+
     isSendingFile = !0;
     $(`#${item.queueId}`).remove();
 
     const name = $("#chat-username").val() || "Anonymous";
-    const transfer = activeTransfers.get(item.messageId);
     const fileUrl = URL.createObjectURL(item.file);
     displayMessage(
       name,
@@ -1554,6 +1959,13 @@ function processNextFileInQueue() {
   const queuedItem = mediaSendQueue.shift();
   const file = queuedItem.file;
   const queueId = queuedItem.queueId;
+
+  if (!checkRelayFileLimit(file.size)) {
+    isSendingFile = !1;
+    processNextFileInQueue();
+    return;
+  }
+
   isSendingFile = !0;
 
   if (queueId) {
@@ -1619,6 +2031,72 @@ function processNextFileInQueue() {
     showAlert("Failed to send file. Please try again.");
     isSendingFile = !1;
     processNextFileInQueue();
+  }
+}
+
+function updateNavbarForChat() {
+  $("#headerActionsHome").addClass("d-none");
+  $("#headerActionsChat").removeClass("d-none");
+  $("#settingBtn, #headerActionsHome > .dropdown").addClass("d-none");
+}
+
+function updateNavbarForHome() {
+  $("#headerActionsHome").removeClass("d-none");
+  $("#headerActionsChat").addClass("d-none");
+  $("#settingBtn, #headerActionsHome > .dropdown").removeClass("d-none");
+}
+
+function setSecureState(enabled, fromSync) {
+  if (fromSync && !isSecureSyncEnabled()) return;
+  secureEnabled = enabled;
+  applySecureSyncTheme();
+  const $track = $("#secureToggleTrack");
+  const $icon = $("#secureToggleIcon");
+  const $label = $("#secureLabel");
+  const $btn = $("#secureToggleBtn");
+  const $switch = $("#secureToggleSwitch");
+  const $hint = $("#secureHint");
+  const $body = $("body");
+  const $indicator = $("#secureIndicator");
+
+  if (enabled) {
+    $track.addClass("secure-on");
+    $btn.addClass("secure-on");
+    $switch.addClass("secure-on");
+    $label.addClass("secure-on").text("ON");
+    $icon.removeClass("fa-lock").addClass("fa-lock-open");
+    $hint.removeClass("d-none");
+    $body.addClass("secure-mode-active");
+    $indicator.removeClass("d-none");
+
+    document.querySelectorAll('[data-encrypted="true"]').forEach(function (el) {
+      var msgEl = el.querySelector(".message");
+      if (!msgEl) return;
+      var rawText = msgEl.textContent;
+      (async () => {
+        var decoded = await callDecode(rawText);
+        if (decoded !== null) {
+          msgEl.innerHTML = formatTextMsg(decoded);
+        }
+        el.removeAttribute("data-encrypted");
+        el.removeAttribute("data-msg-id");
+      })();
+    });
+  } else {
+    $track.removeClass("secure-on");
+    $btn.removeClass("secure-on");
+    $switch.removeClass("secure-on");
+    $label.removeClass("secure-on").text("OFF");
+    $icon.removeClass("fa-lock-open").addClass("fa-lock");
+    $hint.addClass("d-none");
+    $body.removeClass("secure-mode-active");
+    $indicator.addClass("d-none");
+  }
+}
+
+function sendSecureState(enabled) {
+  if (dataChannel && dataChannel.readyState === "open") {
+    dataChannel.send(JSON.stringify({ type: "secure_state", enabled }));
   }
 }
 
