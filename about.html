@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>About - WaveLite Chat</title>
+  <title>About - WaveLite</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -43,16 +43,21 @@
           <p><strong>WaveLite</strong> was created by <strong>Chandan Maurya</strong> in Bengaluru, India, in 2025.
             Driven by the lack of truly private messaging solutions that don't rely on centralized servers, Chandan set
             out to build a peer-to-peer communication tool where privacy, simplicity, and user freedom come first.</p>
-          <p style="margin-top:10px;">What began as a personal challenge quickly turned into a full-fledged app that
-            empowers users to chat, share files, and even use AI &mdash; all without compromising their data.</p>
+          <p style="margin-top:10px;">What began as a personal challenge has grown into a complete application that lets
+            people chat and share media directly with each other — without a central server storing their
+            conversations.</p>
         </div>
       </div>
 
       <div class="page-section">
         <div class="wl-card">
           <h3><span class="about-emoji">&#x1F310;</span> About WaveLite</h3>
-          <p>WaveLite Chat is a modern, secure, peer-to-peer chat app built on <strong>WebRTC</strong>. It allows users
-            to communicate and share media directly without going through a central server.</p>
+          <p><strong>WaveLite v3.0.0</strong> is a modern, lightweight, peer-to-peer messaging application built on
+            <strong>WebRTC</strong>. It connects two browsers directly, so messages, files, and media travel straight
+            from one device to the other — no accounts, no registration, and no central message server.</p>
+          <p style="margin-top:10px;">The only server-side component is a small <strong>Cloudflare-based signaling
+              service</strong> that helps the two peers find each other by exchanging connection details (SDP offers
+            and answers). Once the handshake is complete, all communication flows directly browser-to-browser.</p>
         </div>
       </div>
 
@@ -60,35 +65,60 @@
         <div class="wl-card">
           <h3><span class="about-emoji">&#x2728;</span> Features</h3>
           <ul>
-            <li><i class="fas fa-shield-halved"></i> End-to-End Secure & Serverless Communication</li>
-            <li><i class="fas fa-image"></i> Send images, videos, audio, documents</li>
-            <li><i class="fas fa-location-dot"></i> Share live location with a map preview</li>
-            <li><i class="fas fa-microphone"></i> Record voice and video from browser</li>
-            <li><i class="fas fa-robot"></i> Chat with integrated Gemini AI Assistant</li>
-            <li><i class="fas fa-palette"></i> Light/Dark Theme and Mobile-Friendly UI</li>
+            <li><i class="fas fa-shield-halved"></i> Serverless peer-to-peer messaging powered by WebRTC</li>
+            <li><i class="fas fa-globe"></i> Cloudflare-based signaling — SDP exchange only, no message relay</li>
+            <li><i class="fas fa-user-check"></i> No accounts or registration — connect with a shared Connection Key</li>
+            <li><i class="fas fa-hand-pointer"></i> Ready button workflow with automatic connection establishment</li>
+            <li><i class="fas fa-image"></i> Share images, videos, audio, and documents</li>
+            <li><i class="fas fa-camera"></i> Capture and share photos with your device camera</li>
+            <li><i class="fas fa-microphone"></i> Record voice messages from the browser</li>
+            <li><i class="fas fa-video"></i> Record video from the browser</li>
+            <li><i class="fas fa-location-dot"></i> Share your location with an embedded map preview</li>
+            <li><i class="fas fa-expand"></i> Tap-to-view image preview inside the chat</li>
+            <li><i class="fas fa-lock"></i> Secure Mode — encrypts text messages (text only)</li>
+            <li><i class="fas fa-palette"></i> Modern iOS-inspired interface with theme customization</li>
+            <li><i class="fas fa-code"></i> Developer Options for advanced users — STUN/TURN, chat and homepage
+              customization, and optional AI Chat</li>
           </ul>
         </div>
       </div>
 
       <div class="page-section">
         <div class="wl-card">
-          <h3><span class="about-emoji">&#x2699;&#xFE0F;</span> How It Works</h3>
-          <p>WaveLite uses WebRTC to establish a peer-to-peer connection. The app exchanges offer/answer SDP using
-            Cloudflare Pages Functions and connects two browsers directly. No account, no login, just fast, private
-            chat.</p>
+          <h3><span class="about-emoji">&#x2699;&#xFE0F;</span> How WaveLite Works</h3>
+          <ol class="mb-0">
+            <li>Create a profile with a display <strong>Name</strong> and a shared <strong>Connection Key</strong>.</li>
+            <li>You and your peer use the <strong>same Connection Key</strong> to pair with each other.</li>
+            <li>Press <strong>Ready</strong>. WaveLite generates a WebRTC offer and sends it to the Cloudflare-based
+              signaling service.</li>
+            <li>When your peer presses <strong>Ready</strong> too, the signaling service matches the pair and returns an
+              answer.</li>
+            <li>The two browsers connect directly over WebRTC DataChannels. Messages and files now flow
+              browser-to-browser.</li>
+            <li>The signaling service is used only for the initial handshake — it never handles message content.</li>
+          </ol>
         </div>
       </div>
 
       <div class="page-section">
         <div class="wl-card">
-          <h3><span class="about-emoji">&#x1F6E1;&#xFE0F;</span> Security & Benefits</h3>
+          <h3><span class="about-emoji">&#x1F6E1;&#xFE0F;</span> Security &amp; Benefits</h3>
           <ul>
-            <li><i class="fas fa-server"></i> No central server: nothing is stored</li>
-            <li><i class="fas fa-lock"></i> Messages and files travel only between users</li>
-            <li><i class="fas fa-bolt"></i> Zero configuration: works instantly</li>
-            <li><i class="fas fa-book-open"></i> Open-source and customizable</li>
-            <li><i class="fas fa-user-secret"></i> Anonymous usage possible</li>
+            <li><i class="fas fa-server"></i> No central message server — nothing is stored</li>
+            <li><i class="fas fa-lock"></i> Messages and files travel only between the two connected browsers</li>
+            <li><i class="fas fa-id-badge"></i> No accounts or registration — your identity is just a name and a key
+              you choose</li>
+            <li><i class="fas fa-handshake"></i> Signaling handles only the SDP handshake, never your content</li>
+            <li><i class="fas fa-user-secret"></i> Secure Mode encrypts text messages</li>
+            <li><i class="fas fa-bolt"></i> Lightweight, fast, and privacy-focused by design</li>
           </ul>
+        </div>
+      </div>
+
+      <div class="page-section">
+        <div class="wl-card text-center">
+          <h3><span class="about-emoji">&#x1F680;</span> WaveLite v3.0.0</h3>
+          <p class="mb-0" style="color:var(--wl-text-secondary);">Peer-to-peer messaging, reimagined.</p>
         </div>
       </div>
     </main>

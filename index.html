@@ -26,25 +26,44 @@
 
   <!-- ==================== HEADER ==================== -->
   <header class="header" id="appHeader">
-    <button id="delete-all-btn" class="header-brand">
-      <span id="headerBtnName"><i class="fa-solid fa-paper-plane"></i> WaveLite</span>
-      <div id="status" class="header-status"></div>
-      <div class="secure-indicator d-none" id="secureIndicator">
-        <span class="secure-indicator-dot"></span>
-        <span class="secure-indicator-text">Secure</span>
-      </div>
-    </button>
+    <div class="header-left" id="headerLeft">
+      <button id="delete-all-btn" class="header-brand">
+        <!-- Home identity -->
+        <div class="header-identity header-identity-home" id="headerIdentityHome">
+          <i class="fa-solid fa-paper-plane header-brand-icon" id="headerHomeIcon"></i>
+          <div class="header-identity-texts">
+            <span id="headerBtnName">WaveLite</span>
+            <span class="header-version">Version 3.0.0</span>
+          </div>
+        </div>
+        <!-- Chat identity -->
+        <div class="header-identity header-identity-chat d-none" id="headerIdentityChat">
+          <div class="chat-avatar" id="chatAvatar">
+            <i class="fas fa-user"></i>
+          </div>
+          <div class="header-identity-texts">
+            <span class="chat-peer-name" id="chatPeerName">Peer</span>
+            <span class="chat-status-row offline" id="chatStatusRow">
+              <span class="chat-status-dot" id="chatStatusDot"></span>
+              <span id="status" class="header-status">Offline</span>
+              <span class="secure-chat-badge d-none" id="secureIndicator">
+                <i class="fas fa-shield-halved"></i><span>Text messages only</span>
+              </span>
+            </span>
+          </div>
+        </div>
+      </button>
+    </div>
     <div class="header-actions" id="headerActions">
-      <div class="header-actions-home d-flex align-items-center" id="headerActionsHome">
-        <button class="btn-icon" id="settingBtn" data-bs-toggle="modal" data-bs-target="#savePeerModal"
-          title="Settings">
-          <i class="fas fa-cog"></i>
-        </button>
+      <div class="header-actions-home" id="headerActionsHome">
         <div class="dropdown">
           <button class="btn-icon" id="infoDropdown" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fas fa-ellipsis-vertical"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" id="profileMenuItem"><i class="fas fa-user me-2"></i>Profile</a></li>
+            <li><a class="dropdown-item" href="settings.html"><i class="fas fa-cog me-2"></i>Settings</a></li>
+            <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" href="#" id="reloadBtn"><i class="fas fa-rotate me-2"></i>Refresh</a></li>
             <li><a class="dropdown-item" href="usermanual.html"><i class="fas fa-book me-2"></i>User Manual</a></li>
             <li><a class="dropdown-item" href="feedback.html"><i class="fas fa-comment-dots me-2"></i>Feedback</a></li>
@@ -56,19 +75,45 @@
         </div>
       </div>
       <div class="header-actions-chat d-none" id="headerActionsChat">
-        <button class="btn-icon secure-toggle-btn" id="secureToggleBtn" title="Toggle Secure Mode">
-          <i class="fas fa-lock" id="secureToggleIcon"></i>
-        </button>
-        <div class="secure-toggle-switch" id="secureToggleSwitch" title="Toggle Secure Mode">
-          <div class="secure-toggle-track" id="secureToggleTrack">
-            <div class="secure-toggle-thumb" id="secureToggleThumb"></div>
-          </div>
+        <!-- Chat window three-dot menu -->
+        <div class="dropdown d-none" id="chatThreeDot">
+          <button class="btn-icon" id="chatInfoDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fas fa-ellipsis-vertical"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" id="chatProfileItem"><i class="fas fa-user me-2"></i>Profile</a></li>
+            <li><a class="dropdown-item" href="settings.html"><i class="fas fa-cog me-2"></i>Settings</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="#" id="chatReloadItem"><i class="fas fa-rotate me-2"></i>Refresh</a></li>
+            <li><a class="dropdown-item" href="usermanual.html"><i class="fas fa-book me-2"></i>User Manual</a></li>
+            <li><a class="dropdown-item" href="feedback.html"><i class="fas fa-comment-dots me-2"></i>Feedback</a></li>
+            <li><a class="dropdown-item" href="faq.html"><i class="fas fa-question-circle me-2"></i>FAQ</a></li>
+            <li><a class="dropdown-item" href="about.html"><i class="fas fa-info-circle me-2"></i>About</a></li>
+            <li><hr class="dropdown-divider d-none" id="chatDevMenuDivider"></li>
+            <li><a class="dropdown-item d-none" href="developer.html" id="chatDevItem"><i class="fas fa-code me-2"></i>Developer</a></li>
+          </ul>
         </div>
-        <span class="secure-label" id="secureLabel">OFF</span>
-        <div class="secure-encryption-hint d-none" id="secureHint">Encryption works only for text messages.</div>
+        <!-- Secure Mode pill -->
+        <button class="secure-pill" id="secureToggleBtn" title="Toggle Secure Mode" aria-pressed="false">
+          <i class="fas fa-shield-halved secure-pill-icon" id="secureToggleIcon"></i>
+          <span class="secure-pill-text" id="secureLabel">Secure</span>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- ==================== HOSTED PAGES OVERLAY ==================== -->
+  <!-- Keeps the WebRTC session alive while browsing secondary pages. -->
+  <div id="wlPageOverlay" class="wl-page-overlay d-none" aria-hidden="true">
+    <div class="wl-conn-banner" id="wlConnBanner" role="status">
+      <span class="wl-conn-dot" aria-hidden="true"></span>
+      <span class="wl-conn-text" id="wlConnText">Connected</span>
+      <span class="wl-conn-spacer" aria-hidden="true"></span>
+      <button class="wl-conn-btn" id="wlConnBack" type="button">Back to Chat</button>
+      <button class="wl-conn-close" id="wlConnClose" type="button" title="Disconnect">✕</button>
+    </div>
+    <iframe id="wlPageFrame" class="wl-page-frame" title="WaveLite page"></iframe>
+  </div>
 
   <!-- ==================== LANDING — The Hero Experience ==================== -->
   <section id="login-section">
@@ -99,9 +144,12 @@
         <div class="landing-logo-icon">
           <i class="fa-solid fa-paper-plane"></i>
         </div>
-        <span class="landing-logo-text">WaveLite</span>
+        <div class="landing-logo-texts">
+          <span class="landing-logo-text">WaveLite</span>
+          <span class="landing-version">Version 3.0.0</span>
+        </div>
       </div>
-      <p class="landing-tagline" id="landingTagline">Peer-to-peer messaging, reimagined <span class="version-badge">v2.0.0</span></p>
+      <p class="landing-tagline" id="landingTagline">Peer-to-peer messaging, reimagined</p>
 
       <!-- Connection Circle — The Signature Element -->
       <div class="connection-circle-wrapper">
@@ -126,33 +174,19 @@
 
       <!-- Actions — Fewer, purposeful -->
       <div class="landing-actions" id="landingActions">
-        <button type="button" class="btn-secondary-action" id="landingJoinBtn">
-          <i class="fas fa-right-to-bracket"></i>Join as Peer
-        </button>
-        <button class="btn-tertiary" onclick="document.getElementById('settingBtn').click()">
-          <i class="fas fa-cog"></i>Settings
+        <button class="btn-tertiary" id="landingProfileBtn">
+          <i class="fas fa-user"></i>Profile
         </button>
       </div>
 
-      <!-- Cancel Join (hidden by default) -->
+      <!-- Cancel Search (hidden by default) -->
       <button class="btn-tertiary d-none" id="cancelJoinBtn">
-        <i class="fas fa-times me-1"></i>Cancel Join
+        <i class="fas fa-times me-1"></i>Cancel
       </button>
     </div>
 
-    <!-- Hidden form (required by existing JS) -->
-    <form id="peerForm" style="position:absolute;opacity:0;pointer-events:none;height:0;overflow:hidden;">
-      <label for="chat-username">Name</label>
-      <input type="text" id="chat-username" maxlength="20" placeholder="Anonymous">
-      <span id="name-error"></span>
-      <label for="peer-id">Peer ID</label>
-      <input type="text" id="peer-id" maxlength="100" placeholder="peer123">
-      <span id="peer-error"></span>
-      <div id="peerBtnGroup">
-        <button type="submit" id="peerIdSubmit">Connect</button>
-        <button type="button" id="joinPeer">Join</button>
-      </div>
-    </form>
+    <!-- Hidden connect trigger (required by existing JS) -->
+    <button type="button" id="peerIdSubmit" class="d-none"></button>
 
     <!-- Connection Status Panel -->
     <div id="connectionStatusPanel" class="d-none">
@@ -200,7 +234,7 @@
         <button id="btn-toggle" title="Attachments">
           <i class="fas fa-plus"></i>
         </button>
-        <input type="text" id="chat-message" maxlength="1000" class="form-control" placeholder="Message...">
+        <input type="text" id="chat-message" class="form-control" placeholder="Message...">
         <button id="btn-send-text" title="Send">
           <i class="fas fa-paper-plane"></i>
         </button>
@@ -273,53 +307,83 @@
     </div>
   </div>
 
-  <!-- ==================== SETTINGS MODAL ==================== -->
-  <div class="modal fade" id="savePeerModal" tabindex="-1">
+  <!-- ==================== PROFILE MODAL ==================== -->
+  <div class="modal fade" id="profileModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title"><i class="fas fa-cog me-2" style="color:var(--wl-blue);"></i>Settings</h5>
+          <h5 class="modal-title"><i class="fas fa-user me-2" style="color:var(--wl-blue);"></i>Profile</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <h6 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--wl-slate-400);margin-bottom:12px;font-weight:700;">
-            <i class="fas fa-user me-1"></i> Profile
-          </h6>
+          <div class="mb-4 text-center">
+            <div class="profile-dp" id="profileDpWrap">
+              <div class="profile-dp-avatar" id="profileDpAvatar" title="View display picture">
+                <i class="fas fa-user"></i>
+              </div>
+              <button type="button" class="profile-dp-cam" id="profileDpPickBtn" title="Set display picture"
+                aria-label="Set display picture">
+                <i class="fas fa-camera"></i>
+              </button>
+              <input type="file" id="profileDpInput" accept="image/jpeg,image/png,image/webp"
+                class="d-none" aria-hidden="true">
+            </div>
+          </div>
           <div class="mb-3">
-            <label class="form-label">Your Name</label>
-            <input type="text" id="peerNameToSave" maxlength="20" class="form-control"
-              placeholder="Enter your display name">
+            <label class="form-label">Name</label>
+            <input type="text" id="profileNameInput" maxlength="20" class="form-control"
+              placeholder="Your display name">
           </div>
           <div class="mb-3">
             <label class="form-label">Connection Key</label>
-            <input type="text" id="peerIdToSave" maxlength="100" class="form-control"
-              placeholder="Enter a connection key (default: peer123)">
+            <input type="text" id="profileKeyInput" maxlength="100" class="form-control"
+              placeholder="Your connection key">
           </div>
-          <div id="save-peer-alert" class="mb-3 text-danger small d-none">
-            Notification permission denied. Required for join alerts.
-          </div>
-
-          <hr style="border-color:var(--wl-border-subtle);margin:20px 0;">
-
-          <h6 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--wl-slate-400);margin-bottom:12px;font-weight:700;">
-            <i class="fas fa-palette me-1"></i> Theme
-          </h6>
-          <div class="mb-2">
-            <label class="form-label">Accent Color</label>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <input type="color" id="themeColorPicker" class="form-control form-control-color" style="width:48px;height:40px;padding:3px;border-radius:var(--wl-r-sm);cursor:pointer;" value="#2563EB">
-              <span id="themeColorValue" style="font-size:0.82rem;color:var(--wl-text-secondary);font-family:monospace;">#2563EB</span>
-              <button class="btn btn-ghost btn-sm" id="resetThemeBtn" style="font-size:0.75rem;margin-left:auto;">
-                <i class="fas fa-undo me-1"></i>Reset Theme
-              </button>
-            </div>
-            <span id="themeSaveStatus" class="text-success" style="font-size:0.72rem;margin-top:4px;display:block;"></span>
-          </div>
+          <div id="profile-error" class="mb-3 text-danger small d-none"></div>
+          <p class="small" style="color:var(--wl-text-secondary);margin-bottom:0;">
+            <i class="fas fa-info-circle me-1"></i>Name and Connection Key must be at least 3 characters and cannot
+            contain spaces.
+          </p>
         </div>
         <div class="modal-footer">
           <button class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button class="btn btn-primary btn-sm" id="confirmSavePeerBtn">
+          <button class="btn btn-primary btn-sm" id="profileSaveBtn">
             <i class="fas fa-check me-1"></i>Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DISPLAY PICTURE CROP MODAL ==================== -->
+  <div class="modal fade" id="dpCropModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-crop-alt me-2" style="color:var(--wl-blue);"></i>Crop Photo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="dp-crop-stage" id="dpCropStage">
+            <canvas id="dpCropCanvas"></canvas>
+            <div class="dp-crop-preview" id="dpCropPreview" title="Live preview">
+              <canvas id="dpCropPreviewCanvas"></canvas>
+            </div>
+          </div>
+          <div class="dp-crop-controls">
+            <button type="button" class="dp-crop-btn" id="dpCropRotateBtn" title="Rotate 90°" aria-label="Rotate 90 degrees">
+              <i class="fas fa-rotate-right"></i>
+            </button>
+            <i class="fas fa-magnifying-glass-minus"></i>
+            <input type="range" id="dpCropZoom" min="1" max="10" step="0.01" value="1" aria-label="Zoom">
+            <i class="fas fa-magnifying-glass-plus"></i>
+          </div>
+          <p class="dp-crop-hint"><i class="fas fa-hand-pointer me-1"></i>Drag the photo to move it, scroll or pinch to zoom, and drag or resize the frame</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary btn-sm" id="dpCropApplyBtn">
+            <i class="fas fa-check me-1"></i>Set Photo
           </button>
         </div>
       </div>
@@ -423,28 +487,6 @@
     </div>
   </div>
 
-  <!-- ==================== AUTO-JOIN MODAL ==================== -->
-  <div class="modal fade" id="autoJoinModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" style="font-size:0.95rem;">
-            <i class="fas fa-link me-2" style="color:var(--wl-blue);"></i>Incoming Request
-          </h5>
-        </div>
-        <div class="modal-body">
-          <p id="autoJoinMessage" class="mb-0" style="font-size:0.88rem;color:var(--wl-slate-500);"></p>
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button class="btn btn-primary btn-sm" id="autoJoinConfirmBtn">
-            <i class="fas fa-right-to-bracket me-1"></i>Join
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== IMAGE PREVIEW MODAL ==================== -->
   <div id="imagePreviewModal" class="image-preview-modal d-none">
     <div class="image-preview-container">
@@ -453,7 +495,11 @@
         <i class="fas fa-times"></i>
       </button>
       <img id="imagePreviewImg" class="image-preview-img" alt="Preview">
-      <div class="image-preview-download mt-3">
+      <div class="image-preview-actions mt-3 d-flex justify-content-center gap-2">
+        <button id="imagePreviewChange" class="btn btn-sm d-none"
+          style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:white;">
+          <i class="fas fa-camera me-2"></i>Change Photo
+        </button>
         <button id="imagePreviewDownload" class="btn btn-sm"
           style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:white;">
           <i class="fas fa-download me-2"></i>Download
@@ -463,7 +509,7 @@
   </div>
 
   <!-- ==================== AI FAB ==================== -->
-  <button id="ai-btn" title="AI Assistant">
+  <button id="ai-btn" class="d-none" title="AI Assistant">
     <i class="fas fa-robot"></i>
   </button>
 
@@ -507,6 +553,7 @@
       var fillWater = document.getElementById('fillWater');
 
       var statusMap = {
+        'Searching...': 'Searching for Peer...',
         'Connecting...': 'Connecting...',
         'Offer Creating...': 'Establishing Secure Connection...',
         'Waiting for peer...': 'Searching for Peer...',
@@ -514,9 +561,6 @@
         'Submitting offer...': 'Connecting...',
         'offer Submitted': 'Connecting...',
         'Connected Successfully!': 'Connected Successfully',
-        'Waiting for offer...': 'Searching for Peer...',
-        'Joined Successfully': 'Connected Successfully',
-        'Joining...': 'Connecting...',
       };
 
       function setTagline(text, animate) {
@@ -548,7 +592,15 @@
         setFillLevel(0);
       }
 
+      /* ---- Pause the idle "Ready" animation while connecting/searching ---- */
+      var connWrapper = document.querySelector('.connection-circle-wrapper');
+      function setReadyBusy(busy) {
+        if (connWrapper) connWrapper.classList.toggle('busy', busy);
+      }
+
       function startTimer(mode) {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
         seconds = 0;
         var circle = document.getElementById('connectionCircle');
         var icon = document.getElementById('connectionCircleIcon');
@@ -558,7 +610,7 @@
         circle.classList.add('searching');
         circle.classList.remove('connected');
         icon.className = 'fas fa-search connection-icon';
-        status.textContent = mode === 'join' ? 'Joining' : 'Searching';
+        status.textContent = 'Searching';
         timer.textContent = '00:00';
 
         timerInterval = setInterval(function () {
@@ -568,6 +620,12 @@
           timer.textContent = m + ':' + s;
         }, 1000);
       }
+
+      window.stopConnectionCircle = function () {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
+        seconds = 0;
+      };
 
       function showConnected() {
         if (timerInterval) clearInterval(timerInterval);
@@ -587,17 +645,30 @@
 
       document.getElementById('connectionCircle').addEventListener('click', function () {
         if (this.classList.contains('searching') || this.classList.contains('connected')) return;
-        document.getElementById('peerIdSubmit').click();
-        document.getElementById('landingActions').style.display = 'none';
-        startTimer('connect');
-        setTagline('Initializing...', true);
+        var proceed = function () {
+          document.getElementById('peerIdSubmit').click();
+          document.getElementById('landingActions').style.display = 'none';
+          startTimer('connect');
+          setTagline('Initializing...', true);
+        };
+        if (typeof window.ensureProfile === 'function') {
+          window.ensureProfile(proceed);
+        } else {
+          proceed();
+        }
       });
 
-      document.getElementById('landingJoinBtn').addEventListener('click', function () {
-        document.getElementById('joinPeer').click();
-        document.getElementById('landingActions').style.display = 'none';
-        startTimer('join');
-        setTagline('Initializing...', true);
+      document.getElementById('landingProfileBtn').addEventListener('click', function () {
+        if (typeof window.openProfileModal === 'function') {
+          window.openProfileModal();
+        }
+      });
+
+      document.getElementById('profileMenuItem').addEventListener('click', function (e) {
+        e.preventDefault();
+        if (typeof window.openProfileModal === 'function') {
+          window.openProfileModal();
+        }
       });
 
       /* ---- Joining dots animation ---- */
@@ -618,10 +689,30 @@
         if (statusEl) statusEl.textContent = statusEl.textContent.replace(/\.+$/, '');
       }
 
-      /* ---- Cancel Join ---- */
+      /* ---- Cancel Search ---- */
       var cancelJoinBtn = document.getElementById('cancelJoinBtn');
       cancelJoinBtn.addEventListener('click', function () {
-        document.getElementById('delete-all-btn').click();
+        if (typeof window.cancelConnection === 'function') {
+          window.cancelConnection();
+        }
+        if (typeof window.stopConnectionCircle === 'function') {
+          window.stopConnectionCircle();
+        }
+        hideCancelBtn();
+        stopDots();
+        resetFill();
+        resetTagline();
+        var circle = document.getElementById('connectionCircle');
+        var icon = document.getElementById('connectionCircleIcon');
+        var st = document.getElementById('connectionCircleStatus');
+        var tmr = document.getElementById('connectionCircleTimer');
+        if (circle) circle.classList.remove('searching');
+        if (icon) icon.className = 'fas fa-plug connection-icon';
+        if (st) st.textContent = 'Ready';
+        if (tmr) tmr.textContent = '';
+        var la = document.getElementById('landingActions');
+        if (la) la.style.display = '';
+        setReadyBusy(false);
       });
       function showCancelBtn() { cancelJoinBtn.classList.remove('d-none'); }
       function hideCancelBtn() { cancelJoinBtn.classList.add('d-none'); }
@@ -632,6 +723,7 @@
         origStartTimer(mode);
         showCancelBtn();
         startDots();
+        setReadyBusy(true);
       };
 
       /* ---- Patch showConnected to hide cancel btn + stop dots ---- */
@@ -640,6 +732,7 @@
         origShowConnected();
         hideCancelBtn();
         stopDots();
+        setReadyBusy(false);
       };
 
       var chatObs = new MutationObserver(function (mutations) {
@@ -670,7 +763,7 @@
           startDots();
           var circle = document.getElementById('connectionCircle');
           if (circle && !circle.classList.contains('searching') && !circle.classList.contains('connected')) {
-            startTimer(message.toLowerCase().indexOf('join') !== -1 ? 'join' : 'connect');
+            startTimer('connect');
           }
         }
       };
@@ -697,6 +790,9 @@
               if (icon) icon.className = 'fas fa-plug connection-icon';
               if (st) st.textContent = 'Ready';
               if (tmr) tmr.textContent = '';
+              var la = document.getElementById('landingActions');
+              if (la) la.style.display = '';
+              setReadyBusy(false);
             }, 2000);
           }
         }
@@ -960,7 +1056,7 @@
             return;
           }
 
-          var name = document.getElementById('chat-username').value || 'Anonymous';
+          var name = window.getPeerName ? window.getPeerName() : '';
           var ts = Date.now();
           var batchItems = [];
 

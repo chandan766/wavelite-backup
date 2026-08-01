@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings - WaveLite Chat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .settings-card { max-width: 560px; margin: 0 auto; }
+    .settings-section-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--wl-slate-400); font-weight: 700; margin-bottom: 12px; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .settings-info { flex: 1; min-width: 0; }
+    .settings-info h4 { font-size: 0.92rem; font-weight: 600; margin: 0 0 3px; color: var(--wl-text); }
+    .settings-info p { font-size: 0.78rem; color: var(--wl-text-secondary); margin: 0; line-height: 1.4; }
+    .settings-control { flex-shrink: 0; }
+    .settings-status { font-size: 0.72rem; margin-top: 6px; display: block; min-height: 1em; }
+    .settings-status.success { color: #10B981; }
+    .settings-status.danger { color: var(--wl-danger); }
+    hr.settings-hr { border-color: var(--wl-border-subtle); margin: 16px 0; }
+  </style>
+</head>
+
+<body>
+  <header class="header scrolled">
+    <div class="page-nav">
+      <i class="fa-solid fa-angle-left back-icon" onclick="window.location.href='index.html'"></i>
+      <span><i class="fas fa-cog"></i>Settings</span>
+    </div>
+  </header>
+
+  <div class="page-shell">
+    <div class="wave-bg">
+      <svg class="wave-1" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path fill="rgba(37,99,235,0.08)" d="M0,224L48,213.3C96,203,192,181,288,186.7C384,192,480,224,576,234.7C672,245,768,235,864,208C960,181,1056,139,1152,133.3C1248,128,1344,160,1392,176L1440,192L1440,320L0,320Z"/>
+      </svg>
+      <svg class="wave-2" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path fill="rgba(6,182,212,0.06)" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L0,320Z"/>
+      </svg>
+      <svg class="wave-3" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path fill="rgba(37,99,235,0.04)" d="M0,256L48,261.3C96,267,192,277,288,272C384,267,480,245,576,224C672,203,768,181,864,192C960,203,1056,245,1152,256C1248,267,1344,245,1392,234.7L1440,224L1440,320L0,320Z"/>
+      </svg>
+    </div>
+    <div class="landing-orb orb-1"></div>
+    <div class="landing-orb orb-2"></div>
+
+    <main class="container" style="max-width:640px; position:relative; z-index:2;">
+      <div class="page-section visible">
+        <div class="wl-card settings-card">
+          <h3><i class="fas fa-palette"></i>Appearance</h3>
+          <div class="settings-section-label"><i class="fas fa-palette me-1"></i> Theme</div>
+          <div class="settings-row">
+            <div class="settings-info">
+              <h4>Accent Color</h4>
+              <p>Personalize the app accent color. Saved instantly.</p>
+            </div>
+            <div class="settings-control">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <input type="color" id="themeColorPicker" class="form-control form-control-color" style="width:48px;height:40px;padding:3px;border-radius:var(--wl-r-sm);cursor:pointer;" value="#2563EB">
+                <span id="themeColorValue" style="font-size:0.82rem;color:var(--wl-text-secondary);font-family:monospace;">#2563EB</span>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <button class="btn btn-ghost btn-sm" id="resetThemeBtn" style="font-size:0.75rem;">
+              <i class="fas fa-undo me-1"></i>Reset Theme
+            </button>
+            <span id="themeSaveStatus" class="settings-status success"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card settings-card">
+          <h3><i class="fas fa-bell"></i>Notifications</h3>
+          <div class="settings-section-label"><i class="fas fa-bell me-1"></i> Join Alerts</div>
+          <div class="settings-row">
+            <div class="settings-info">
+              <h4>Browser Notifications</h4>
+              <p>Get notified when a peer requests to connect while this tab is in the background.</p>
+            </div>
+            <div class="settings-control">
+              <div class="secure-toggle-switch" id="notificationToggleSwitch" title="Toggle Notifications">
+                <div class="secure-toggle-track" id="notificationToggleTrack">
+                  <div class="secure-toggle-thumb" id="notificationToggleThumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <span id="notificationStatus" class="settings-status"></span>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card settings-card">
+          <h3><i class="fas fa-plug"></i>Connection</h3>
+          <div class="settings-section-label"><i class="fas fa-clock me-1"></i> Search Timeout</div>
+          <div class="settings-row">
+            <div class="settings-info">
+              <h4>Search Timeout</h4>
+              <p>How long to keep searching for a peer before returning to Ready.</p>
+            </div>
+            <div class="settings-control">
+              <span id="searchTimeoutValue" style="font-size:0.82rem;font-weight:600;color:var(--wl-blue);min-width:60px;text-align:right;">120s</span>
+            </div>
+          </div>
+          <input type="range" id="searchTimeoutSlider" min="30" max="300" step="30" value="120" class="form-range" style="margin-top:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--wl-text-secondary);margin-top:2px;">
+            <span>30s</span><span>300s</span>
+          </div>
+          <span id="searchTimeoutStatus" class="settings-status success"></span>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card settings-card">
+          <h3><i class="fas fa-rotate-left"></i>Defaults</h3>
+          <div class="settings-section-label"><i class="fas fa-rotate-left me-1"></i> Reset</div>
+          <div class="settings-row">
+            <div class="settings-info">
+              <h4>Restore Default Settings</h4>
+              <p>Reset theme and notification preferences to their default values.</p>
+            </div>
+            <div class="settings-control">
+              <button class="btn btn-ghost btn-sm" id="restoreDefaultsBtn" style="font-size:0.75rem;">
+                <i class="fas fa-undo me-1"></i>Restore Defaults
+              </button>
+            </div>
+          </div>
+          <span id="restoreStatus" class="settings-status success"></span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="settings.js"></script>
+</body>
+
+</html>

@@ -91,7 +91,7 @@ async function handlePostRequest(request, env) {
     return createErrorResponse('Invalid JSON in request body', 400);
   }
 
-  const { type, peerId, data } = body;
+  const { type, peerId, data, senderId } = body;
 
   // Validate required fields
   if (!type) {
@@ -114,13 +114,13 @@ async function handlePostRequest(request, env) {
         console.log('❌ Missing required field: data for type offer');
         return createErrorResponse('Missing required field: data for type offer');
       }
-      return await handleStoreOffer(peerId, data, env);
+      return await handleStoreOffer(peerId, data, env, senderId);
     case 'answer':
       if (!data) {
         console.log('❌ Missing required field: data for type answer');
         return createErrorResponse('Missing required field: data for type answer');
       }
-      return await handleStoreAnswer(peerId, data, env);
+      return await handleStoreAnswer(peerId, data, env, senderId);
     case 'cleanup':
       const { cleanupType } = body;
       return await handleCleanup(peerId, env, cleanupType);
@@ -169,15 +169,30 @@ async function handleGetRequest(request, env) {
 }
 
 // Store offer in KV
-async function handleStoreOffer(peerId, data, env) {
+async function handleStoreOffer(peerId, data, env, senderId = null) {
   try {
     const key = getSignalingKey('offer', peerId);
     const offerData = {
       type: 'offer',
       peerId: peerId,
       data: data,
+      senderId: senderId || null,
       timestamp: Date.now()
     };
+
+    // Check immediately before writing — never overwrite an existing offer.
+    const existingOffer = await env.SIGNALING_KV.get(key);
+    if (existingOffer) {
+      console.log(`⏭️ Offer already exists for key: ${key}, skipping store (no overwrite)`);
+      return createSuccessResponse({
+        success: true,
+        skipped: true,
+        message: `Offer already exists for peerId: ${peerId}, existing offer kept`,
+        type: 'offer',
+        peerId: peerId,
+        timestamp: Date.now()
+      });
+    }
 
     console.log(`💾 Storing offer with key: ${key}`);
     await env.SIGNALING_KV.put(key, JSON.stringify(offerData), { expirationTtl: 300 });
@@ -185,6 +200,7 @@ async function handleStoreOffer(peerId, data, env) {
     
     return createSuccessResponse({
       success: true,
+      skipped: false,
       message: `Offer stored successfully for peerId: ${peerId}`,
       type: 'offer',
       peerId: peerId,
@@ -197,13 +213,14 @@ async function handleStoreOffer(peerId, data, env) {
 }
 
 // Store answer in KV
-async function handleStoreAnswer(peerId, data, env) {
+async function handleStoreAnswer(peerId, data, env, senderId = null) {
   try {
     const key = getSignalingKey('answer', peerId);
     const answerData = {
       type: 'answer',
       peerId: peerId,
       data: data,
+      senderId: senderId || null,
       timestamp: Date.now()
     };
 
@@ -224,6 +241,43 @@ async function handleStoreAnswer(peerId, data, env) {
   }
 }
 
+
+// Retrieve all signaling data scoped to a single Connection Key (peerId).
+// Returns an object keyed by signal type ({ offer, answer, candidate }).
+// Only touches KV entries belonging to this peer — never iterates global KV.
+async function getPeerSignal(peerId, env) {
+  if (!peerId || !env || !env.SIGNALING_KV) return {};
+
+  const result = {};
+  const types = ['offer', 'answer', 'candidate'];
+
+  for (const type of types) {
+    const key = getSignalingKey(type, peerId);
+    let raw;
+    try {
+      raw = await env.SIGNALING_KV.get(key);
+    } catch (kvError) {
+      console.log(`⚠️ getPeerSignal KV get error for key ${key}:`, kvError.message);
+      continue;
+    }
+    if (!raw) continue;
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.type && parsed.data) {
+        result[type] = parsed;
+      } else {
+        console.log(`🗑️ getPeerSignal: invalid data for key ${key}, deleting`);
+        try { await env.SIGNALING_KV.delete(key); } catch (deleteError) { }
+      }
+    } catch (parseError) {
+      console.log(`🗑️ getPeerSignal: corrupt data for key ${key}, deleting`);
+      try { await env.SIGNALING_KV.delete(key); } catch (deleteError) { }
+    }
+  }
+
+  return result;
+}
 
 // Poll for signaling data - Simplified version
 async function handlePollSignaling(type, peerId, env) {
@@ -250,23 +304,11 @@ async function handlePollSignaling(type, peerId, env) {
       });
     }
 
-    // Get the key for this type and peerId
-    const key = getSignalingKey(type, peerId);
-    console.log(`🔑 Looking for key: ${key}`);
-    
-    let signalingDataStr;
-    try {
-      signalingDataStr = await env.SIGNALING_KV.get(key);
-    } catch (kvError) {
-      console.log('❌ KV get error:', kvError.message);
-      return createSuccessResponse({
-        found: false,
-        message: `No ${type} found for peerId: ${peerId} (KV access error)`,
-        timestamp: Date.now()
-      });
-    }
-    
-    if (!signalingDataStr) {
+    // Get only the signaling data belonging to this peer
+    const peerSignals = await getPeerSignal(peerId, env);
+    const signalingData = peerSignals[type];
+
+    if (!signalingData) {
       console.log(`❌ No ${type} found for peerId: ${peerId}`);
       const response = createSuccessResponse({ 
         found: false,
@@ -277,49 +319,13 @@ async function handlePollSignaling(type, peerId, env) {
       return response;
     }
 
-    let signalingData;
-    try {
-      signalingData = JSON.parse(signalingDataStr);
-      console.log(`✅ Parsed ${type} data for peerId: ${peerId}`);
-    } catch (parseError) {
-      console.log(`❌ Error parsing ${type} data for key ${key}:`, parseError.message);
-      // Try to delete the corrupted data
-      try {
-        await env.SIGNALING_KV.delete(key);
-        console.log('🗑️ Deleted corrupted data');
-      } catch (deleteError) {
-        console.log('⚠️ Error deleting corrupted data (non-critical):', deleteError.message);
-      }
-      return createSuccessResponse({
-        found: false,
-        message: `No ${type} found for peerId: ${peerId} (data corruption detected and cleaned)`,
-        timestamp: Date.now()
-      });
-    }
-    
-    // Validate required fields
-    if (!signalingData || typeof signalingData !== 'object' || 
-        !signalingData.type || !signalingData.peerId || !signalingData.data) {
-      console.log(`❌ Invalid ${type} data structure for key ${key}`);
-      // Try to delete the invalid data
-      try {
-        await env.SIGNALING_KV.delete(key);
-        console.log('🗑️ Deleted invalid data');
-      } catch (deleteError) {
-        console.log('⚠️ Error deleting invalid data (non-critical):', deleteError.message);
-      }
-      return createSuccessResponse({
-        found: false,
-        message: `No ${type} found for peerId: ${peerId} (invalid data detected and cleaned)`,
-        timestamp: Date.now()
-      });
-    }
+    console.log(`✅ Parsed ${type} data for peerId: ${peerId}`);
     
     // For offers and answers, don't delete immediately - let the frontend handle cleanup
     // Only delete candidates immediately as they are consumed
     if (type === 'candidate') {
       try {
-        await env.SIGNALING_KV.delete(key);
+        await env.SIGNALING_KV.delete(getSignalingKey(type, peerId));
         console.log(`🗑️ Deleted consumed ${type} data for peerId: ${peerId}`);
       } catch (deleteError) {
         console.log('⚠️ Error deleting consumed data (non-critical):', deleteError.message);
@@ -334,6 +340,7 @@ async function handlePollSignaling(type, peerId, env) {
       type: signalingData.type,
       peerId: signalingData.peerId,
       data: signalingData.data,
+      senderId: signalingData.senderId || null,
       timestamp: signalingData.timestamp || Date.now()
     });
     console.log(`📤 Backend returning response:`, response);
@@ -349,38 +356,21 @@ async function handlePollSignaling(type, peerId, env) {
 }
 
 
-// Handle cleanup - Simplified version
+// Handle cleanup - Clean up signaling data scoped to a single Connection Key
 async function handleCleanup(peerId, env, cleanupType = null) {
   try {
     console.log(`🗑️ Cleaning up signaling data for peerId: ${peerId}${cleanupType ? ` (type: ${cleanupType})` : ''}`);
     let deletedCount = 0;
-    
-    // If peerId is empty, do global cleanup
+
+    // peerId (the Connection Key) is always required — never do global cleanup
     if (!peerId) {
-      console.log('🌍 Performing global cleanup of all signaling data');
-      
-      // Get all keys and delete them
-      const listResult = await env.SIGNALING_KV.list();
-      for (const keyInfo of listResult.keys) {
-        await env.SIGNALING_KV.delete(keyInfo.name);
-        deletedCount++;
-        console.log(`🗑️ Deleted key: ${keyInfo.name}`);
-      }
-      
-      console.log(`✅ Global cleanup completed: ${deletedCount} entries deleted`);
-      return createSuccessResponse({
-        success: true,
-        message: `Cleaned up ${deletedCount} signaling entries globally`,
-        type: 'cleanup',
-        peerId: null,
-        deletedCount,
-        timestamp: Date.now()
-      });
+      console.log('❌ Cleanup requires a peerId (Connection Key)');
+      return createErrorResponse('Missing required field: peerId for cleanup', 400);
     }
-    
-    // Clean up specific peerId
-    const types = cleanupType ? [cleanupType] : ['offer', 'answer'];
-    
+
+    // Clean up all signaling entries for this Connection Key
+    const types = cleanupType ? [cleanupType] : ['offer', 'answer', 'candidate'];
+
     for (const type of types) {
       const key = getSignalingKey(type, peerId);
       const existing = await env.SIGNALING_KV.get(key);
@@ -392,7 +382,7 @@ async function handleCleanup(peerId, env, cleanupType = null) {
         console.log(`ℹ️ No ${type} found for key: ${key}`);
       }
     }
-    
+
     console.log(`✅ Cleanup completed for peerId ${peerId}: ${deletedCount} entries deleted`);
     return createSuccessResponse({
       success: true,

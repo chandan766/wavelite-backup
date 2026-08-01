@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>User Manual - WaveLite Chat</title>
+  <title>User Manual - WaveLite</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -71,59 +71,180 @@
     <div class="landing-orb orb-2"></div>
 
     <main class="container" style="max-width:580px; position:relative; z-index:2;">
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">1</span>
-        <h6>Open the App</h6>
-        <p>Navigate to the WaveLite homepage. No login or signup is required.</p>
+
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-book-open" style="color:var(--wl-blue);"></i> 1. Introduction</h3>
+        <p>Welcome to <strong>WaveLite v3.0.0</strong> — a lightweight, peer-to-peer messaging application. It connects
+          two browsers directly using <strong>WebRTC</strong>, so there are no accounts, no registration, and no central
+          message server. A Cloudflare-based signaling service is used only to help the two peers find each other by
+          exchanging connection details (SDP); once connected, all messages and files flow directly between the two
+          devices.</p>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">2</span>
-        <h6>Enter Peer ID</h6>
-        <p>Ask your friend to share their Peer ID or generate one for yourself. Input the Peer ID and click
-          <strong>Connect</strong> to start listening for a connection.</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-user" style="color:var(--wl-blue);"></i> 2. Creating Your Profile</h3>
+        <div class="step-card">
+          <span class="step-number">a</span>
+          <h6>Open Profile</h6>
+          <p>Open <strong>Profile</strong> from the home screen or the <i class="fas fa-ellipsis-vertical"></i> menu.
+          </p>
+        </div>
+        <div class="step-card" style="margin-top:14px;">
+          <span class="step-number">b</span>
+          <h6>Enter Your Details</h6>
+          <p>Set a display <strong>Name</strong> and a <strong>Connection Key</strong> (at least 3 characters, no
+            spaces). Your profile is saved on your device automatically.</p>
+        </div>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">3</span>
-        <h6>Share Your Peer ID</h6>
-        <p>Click <strong>Connect</strong> to create an offer, then share the connection key with your friend via any
-          medium (email, chat).</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-link" style="color:var(--wl-blue);"></i> 3. Connecting to Another User</h3>
+        <div class="step-card">
+          <span class="step-number">a</span>
+          <h6>Agree on a Connection Key</h6>
+          <p>You and your peer must use the <strong>same Connection Key</strong> to pair with each other.</p>
+        </div>
+        <div class="step-card" style="margin-top:14px;">
+          <span class="step-number">b</span>
+          <h6>Press Ready</h6>
+          <p>Both users press the <strong>Ready</strong> button. WaveLite creates a WebRTC offer and exchanges it with
+            the signaling service.</p>
+        </div>
+        <div class="step-card" style="margin-top:14px;">
+          <span class="step-number">c</span>
+          <h6>Connected Automatically</h6>
+          <p>When the pair matches, the connection establishes automatically and the Chat Window opens. No manual
+            reconnection is needed.</p>
+        </div>
+        <div class="step-card" style="margin-top:14px;">
+          <span class="step-number">d</span>
+          <h6>Cancel Connection</h6>
+          <p>During a search you can press <strong>Cancel</strong> to stop looking for a peer and return to the Ready
+            screen.</p>
+        </div>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">4</span>
-        <h6>Connection Established</h6>
-        <p>Once both sides have entered each other's IDs correctly, a peer-to-peer connection is established
-          automatically.</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-comments" style="color:var(--wl-blue);"></i> 4. Chat Window</h3>
+        <p>The Chat Window opens automatically once the connection is established. It shows:</p>
+        <ul>
+          <li>Your peer's <strong>avatar</strong>, <strong>name</strong>, and live <strong>Online/Offline</strong>
+            status in the header.</li>
+          <li>A message area where received files and images can be previewed.</li>
+          <li>A message input bar with a <strong>+</strong> button that opens the attachment menu.</li>
+          <li>Optional header controls (three-dot menu and Secure Mode button) that can be shown through
+            Developer Options.</li>
+        </ul>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">5</span>
-        <h6>Start Chatting</h6>
-        <p>After connection, you can start messaging. Text, images, videos, audio files, documents, and even your
-          location can be shared instantly.</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-paper-plane" style="color:var(--wl-blue);"></i> 5. Sending</h3>
+        <p>Tap the <strong>+</strong> button in the message bar to open the attachment menu. Everything is sent directly
+          over the peer-to-peer connection.</p>
+        <ul>
+          <li><i class="fas fa-font"></i> <strong>Text</strong> — type a message and press send.</li>
+          <li><i class="fas fa-image"></i> <strong>Images</strong> — choose photos from your device.</li>
+          <li><i class="fas fa-file-video"></i> <strong>Videos</strong> — share video files.</li>
+          <li><i class="fas fa-headphones"></i> <strong>Audio</strong> — share audio files.</li>
+          <li><i class="fas fa-file-lines"></i> <strong>Documents</strong> — share any document file.</li>
+          <li><i class="fas fa-camera"></i> <strong>Camera</strong> — capture and send a photo directly.</li>
+          <li><i class="fas fa-microphone"></i> <strong>Voice Recording</strong> — record and send a voice message.
+          </li>
+          <li><i class="fas fa-video"></i> <strong>Video Recording</strong> — record and send a short video.</li>
+          <li><i class="fas fa-location-dot"></i> <strong>Location</strong> — share your current location with an
+            embedded map preview.</li>
+        </ul>
+        <p style="margin-top:8px;">Tap any image in the chat to view it full-size with an image preview.</p>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">6</span>
-        <h6>Use Gemini AI (Optional)</h6>
-        <p>Click the AI button to switch to Gemini Assistant. You can ask it questions like a virtual chatbot. Save your
-          API key in Settings to use this feature.</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-lock" style="color:var(--wl-blue);"></i> 6. Secure Mode</h3>
+        <p><strong>Secure Mode</strong> encrypts <strong>text messages only</strong>. When enabled (via the shield toggle
+          in the Chat Window header), text messages are encrypted before being sent over the connection. Files and other
+          media are sent as-is and are not protected by Secure Mode.</p>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">7</span>
-        <h6>Theme & Settings</h6>
-        <p>Customize your experience using the Settings modal. Manage your profile, STUN servers, and more.</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-gear" style="color:var(--wl-blue);"></i> 7. Settings</h3>
+        <p>Open <strong>Settings</strong> from the <i class="fas fa-ellipsis-vertical"></i> menu to customize your
+          experience:</p>
+        <ul>
+          <li><i class="fas fa-palette"></i> <strong>Appearance</strong> — choose your accent color and reset the theme.
+          </li>
+          <li><i class="fas fa-bell"></i> <strong>Notifications</strong> — get browser notifications when a peer tries to
+            connect while this tab is in the background.</li>
+          <li><i class="fas fa-plug"></i> <strong>Connection</strong> — adjust the search timeout (30–300 seconds).
+          </li>
+          <li><i class="fas fa-rotate-left"></i> <strong>Defaults</strong> — restore default settings.</li>
+        </ul>
       </div>
 
-      <div class="page-section wl-card step-card mb-4">
-        <span class="step-number">8</span>
-        <h6>Exit or Reload</h6>
-        <p>Use the <strong>Refresh</strong> option in the <i class="fas fa-ellipsis-vertical"></i> menu to reset the
-          connection and return to the start screen.</p>
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-user" style="color:var(--wl-blue);"></i> 8. Profile</h3>
+        <p>Your <strong>Name</strong> and <strong>Connection Key</strong> are stored on your device. To change them, open
+          <strong>Profile</strong> from the home screen or the <i class="fas fa-ellipsis-vertical"></i> menu, update the
+          fields, and save.</p>
       </div>
+
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-code" style="color:var(--wl-blue);"></i> 9. Developer Options</h3>
+        <p>Developer Options add advanced customization intended for technical users. Tap the <strong>WaveLite</strong>
+          logo on the home screen <strong>three times</strong> to enable Developer Mode, then open
+          <strong>Developer</strong> from the <i class="fas fa-ellipsis-vertical"></i> menu. Options include:</p>
+        <ul>
+          <li><i class="fas fa-server"></i> <strong>STUN/TURN configuration</strong> — add custom STUN servers or a TURN
+            relay for restrictive networks.</li>
+          <li><i class="fas fa-comment"></i> <strong>Chat header customization</strong> — status indicator size, style,
+            and color, plus custom Online/Offline text.</li>
+          <li><i class="fas fa-palette"></i> <strong>Chat header appearance</strong> — background color and which header
+            controls are shown.</li>
+          <li><i class="fas fa-home"></i> <strong>Homepage customization</strong> — logo icon, accent and secondary
+            colors, and the Ready button animation.</li>
+          <li><i class="fas fa-robot"></i> <strong>AI Chat</strong> — optionally enable the AI Assistant and set a Gemini
+            API key (disabled by default).</li>
+          <li><i class="fas fa-eye"></i> <strong>Live previews</strong> — see changes instantly before applying them.
+          </li>
+        </ul>
+      </div>
+
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-lightbulb" style="color:var(--wl-blue);"></i> 10. Tips</h3>
+        <ul>
+          <li>Use the <strong>same Connection Key</strong> on both devices for a reliable pairing.</li>
+          <li>Keep the app tab open while searching for a peer.</li>
+          <li>Both users should press <strong>Ready</strong> at around the same time.</li>
+          <li>Use the <strong>Refresh</strong> option to return to the home screen.</li>
+          <li>Enable <strong>Secure Mode</strong> for text-sensitive conversations.</li>
+        </ul>
+      </div>
+
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-shield-halved" style="color:var(--wl-blue);"></i> 11. Privacy</h3>
+        <ul>
+          <li>No accounts and no registration — your identity is just a name and a key you choose.</li>
+          <li>No central message server — messages and files travel directly between the two browsers.</li>
+          <li>The Cloudflare-based signaling service handles only the SDP handshake, never your content.</li>
+          <li><strong>Secure Mode</strong> encrypts text messages to add an extra layer of protection.</li>
+        </ul>
+      </div>
+
+      <div class="page-section wl-card mb-4">
+        <h3><i class="fas fa-wrench" style="color:var(--wl-blue);"></i> 12. Troubleshooting</h3>
+        <ul>
+          <li><strong>Unable to connect</strong> — Confirm both users have the same Connection Key and have pressed
+            Ready. Check your network or firewall; on restrictive networks a TURN server may be required (Developer
+            Options, for advanced users).</li>
+          <li><strong>Connection timeout</strong> — The search ends after the configured timeout (Settings &rarr;
+            Connection &rarr; Search Timeout). Both peers need to be online at the same time.</li>
+          <li><strong>Secure Mode</strong> — Secure Mode protects text messages only; files and other media are not
+            encrypted.</li>
+          <li><strong>Notification permissions</strong> — Browser notifications require permission. Enable them in
+            Settings &rarr; Notifications and grant permission in your browser.</li>
+          <li><strong>Browser compatibility</strong> — WaveLite relies on WebRTC and modern browser features. Use an
+            up-to-date browser such as the latest Chrome, Edge, Firefox, or Safari.</li>
+        </ul>
+      </div>
+
     </main>
   </div>
 

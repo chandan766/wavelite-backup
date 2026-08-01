@@ -346,20 +346,25 @@ $(document).ready(function () {
     if (typeof window.autoCheckInterval !== 'undefined') {
       clearInterval(window.autoCheckInterval);
     }
+    window._wlAiMode = true;
     $('#ai-btn').addClass('d-none');
     $('#login-section').addClass('d-none');
     $('#reloadBtn').addClass('d-none');
     $('#chat-section').removeClass('d-none');
-    $('#headerBtnName').html('<i class="fas fa-robot"></i> Jarvis');
+    $('#headerIdentityHome').addClass('d-none');
+    $('#headerIdentityChat').removeClass('d-none');
+    $('#chatPeerName').html('Jarvis');
+    $('#chatAvatar').html('<i class="fas fa-robot"></i>');
+    setChatStatus('Online');
     $('#btn-toggle').addClass('d-none');
     $('#chat-message').val('');
-    $('#settingBtn').attr('data-bs-target', '#settingAi');
-    $('#delete-all-btn').wrap('<div class="d-flex align-items-center"></div>');
-    $('<button id="backBtn" class="btn btn-link text-white fs-6 p-0 text-decoration-none fw-bold border-0 me-2"><i class="fas fa-arrow-left"></i></button>')
-      .insertBefore('#delete-all-btn')
-      .click(() => {
-        location.reload();
-      });
+    if (!$('#backBtn').length) {
+      $('<button id="backBtn" class="chat-back-btn" title="Back"><i class="fas fa-arrow-left"></i></button>')
+        .insertBefore('#delete-all-btn')
+        .click(() => {
+          location.reload();
+        });
+    }
     $('#delete-all-btn').removeAttr('id');
     $('#btn-send-text').off('click').on('click', async () => {
       const msg = $('#chat-message').val().trim();
@@ -404,7 +409,3 @@ $(document).ready(function () {
 
 });
 
-function loadApiKey() {
-  const apiKey = localStorage.getItem("gemini_api_key") || "";
-  $('#geminiApiKey').val(apiKey);
-}

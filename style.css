@@ -150,13 +150,203 @@ img { max-width: 100%; height: auto; }
   cursor: default;
 }
 
-.header-brand i {
-  font-size: 1.1rem;
-  background: linear-gradient(135deg, var(--wl-blue), var(--wl-cyan));
+.header-brand-icon {
+  font-size: 1.15rem;
+  background: linear-gradient(135deg, var(--wl-home-accent, var(--wl-blue)), var(--wl-home-secondary, var(--wl-cyan)));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+
+.header-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.header-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.header-identity-texts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.header-identity-texts .header-version {
+  font-size: 0.6rem;
+  font-weight: 500;
+  color: var(--wl-text-muted);
+  letter-spacing: 0.02em;
+}
+
+/* Chat identity — avatar + peer name + status */
+.chat-avatar {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--wl-slate-200), var(--wl-slate-300));
+  color: var(--wl-slate-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
+.chat-peer-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--wl-slate-800);
+  line-height: 1.2;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-back-btn {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: var(--wl-blue-pale);
+  color: var(--wl-blue);
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-right: 6px;
+  flex-shrink: 0;
+  transition: all 0.25s var(--wl-ease);
+}
+
+.chat-back-btn:hover {
+  background: var(--wl-blue);
+  color: white;
+}
+
+/* Chat window header background (customizable) */
+.header.chat-mode {
+  background: var(--wl-chat-header-bg, var(--wl-surface-elevated));
+  backdrop-filter: blur(var(--wl-blur));
+  -webkit-backdrop-filter: blur(var(--wl-blur));
+  box-shadow: 0 1px 0 var(--wl-border-subtle);
+  transition: background 0.4s var(--wl-ease), box-shadow 0.4s var(--wl-ease);
+}
+
+/* ---- Status row inside the chat header ---- */
+.chat-status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+  line-height: 1;
+}
+
+.chat-status-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wl-slate-300);
+  position: relative;
+  transition: width 0.3s var(--wl-ease), height 0.3s var(--wl-ease),
+    background 0.3s var(--wl-ease), box-shadow 0.3s var(--wl-ease),
+    border-color 0.3s var(--wl-ease);
+}
+
+.chat-status-row.online .chat-status-dot {
+  background: var(--wl-chat-status-color, #10B981);
+}
+
+.chat-status-row.offline .chat-status-dot {
+  background: #EF4444;
+}
+
+.chat-status-row .header-status {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--wl-slate-500);
+  letter-spacing: 0.01em;
+  margin-top: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Indicator size */
+.chat-status-row.status-size-small .chat-status-dot { width: 6px; height: 6px; }
+.chat-status-row.status-size-small .header-status { font-size: 0.6rem; }
+.chat-status-row.status-size-normal .chat-status-dot { width: 8px; height: 8px; }
+.chat-status-row.status-size-normal .header-status { font-size: 0.68rem; }
+.chat-status-row.status-size-large .chat-status-dot { width: 10px; height: 10px; }
+.chat-status-row.status-size-large .header-status { font-size: 0.74rem; }
+.chat-status-row.status-size-xlarge .chat-status-dot { width: 12px; height: 12px; }
+.chat-status-row.status-size-xlarge .header-status { font-size: 0.8rem; }
+
+/* Indicator styles */
+.chat-status-row.status-style-dot .chat-status-dot {
+  background: transparent;
+  border: 2px solid var(--wl-chat-status-color, #10B981);
+  box-sizing: border-box;
+}
+.chat-status-row.status-style-dot.offline .chat-status-dot { border-color: #EF4444; }
+
+.chat-status-row.status-style-filled .chat-status-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: var(--wl-chat-status-color, #10B981);
+  opacity: 0.16;
+}
+.chat-status-row.status-style-filled.offline .chat-status-dot::after { background: #EF4444; }
+
+.chat-status-row.status-style-pulse .chat-status-dot {
+  animation: status-pulse-online 1.8s ease-out infinite;
+}
+.chat-status-row.status-style-pulse.offline .chat-status-dot {
+  animation: status-pulse-offline 1.8s ease-out infinite;
+}
+@keyframes status-pulse-online {
+  0% { box-shadow: 0 0 0 0 var(--wl-chat-status-color, #10B981); }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes status-pulse-offline {
+  0% { box-shadow: 0 0 0 0 #EF4444; }
+  70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chat-status-row.status-style-square .chat-status-dot { border-radius: 3px; }
+
+/* ---- "Text messages only" secure badge ---- */
+.secure-chat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--wl-success);
+  background: rgba(16, 185, 129, 0.12);
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+  margin-left: 2px;
+  animation: fade-in 0.3s var(--wl-ease);
+}
+
+.secure-chat-badge i { font-size: 0.62rem; }
 
 .header-status {
   font-size: 0.65rem;
@@ -337,7 +527,7 @@ img { max-width: 100%; height: auto; }
   position: absolute;
   inset: -30px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.1) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(var(--wl-home-accent-rgb, 37, 99, 235), 0.12) 0%, transparent 70%);
   animation: glow-breathe 4s ease-in-out infinite;
   pointer-events: none;
 }
@@ -574,17 +764,6 @@ img { max-width: 100%; height: auto; }
 .btn-tertiary:hover {
   color: var(--wl-blue);
   background: rgba(37, 99, 235, 0.04);
-}
-
-/* ============================================
-   HIDDEN FORM — Inert, required by JS
-   ============================================ */
-#peerForm {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-  height: 0;
-  overflow: hidden;
 }
 
 /* ============================================
@@ -1300,13 +1479,13 @@ img { max-width: 100%; height: auto; }
   font-weight: 600;
 }
 
-.image-preview-download .btn {
+.image-preview-actions .btn {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: white;
 }
 
-.image-preview-download .btn:hover {
+.image-preview-actions .btn:hover {
   background: rgba(255, 255, 255, 0.2);
 }
 
@@ -1892,13 +2071,13 @@ img { max-width: 100%; height: auto; }
   flex-shrink: 0;
 }
 
-.secure-indicator-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #10B981;
+.secure-indicator-icon {
+  width: 11px;
+  height: 11px;
+  font-size: 0.72rem;
+  color: #10B981;
   animation: secure-dot-pulse 2.5s ease-in-out infinite;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+  filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.45));
 }
 
 .secure-indicator-text {
@@ -1936,19 +2115,23 @@ body.secure-mode-active #chat-display {
   transition: box-shadow 0.4s var(--wl-ease);
 }
 
-/* ---- Secure toggle gets a glow ring when ON ---- */
-.secure-toggle-btn.secure-on {
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+/* ---- Secure pill gets a glow ring when ON ---- */
+.secure-pill.secure-on {
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.18);
 }
 
 /* ---- Status indicator turns green when secure ---- */
-body.secure-mode-active #status {
-  color: #10B981;
-}
 
 /* ============================================
    SECURE TOGGLE — Chat screen header
    ============================================ */
+.header-actions-home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
 .header-actions-chat {
   display: flex;
   align-items: center;
@@ -1956,34 +2139,95 @@ body.secure-mode-active #status {
   position: relative;
 }
 
-.secure-toggle-btn {
-  width: 32px; height: 32px;
-  border-radius: var(--wl-r-sm);
-  border: none;
-  background: transparent;
-  color: var(--wl-slate-400);
-  font-size: 0.85rem;
+/* ---- Secure pill — compact shield that expands into a "Secure" pill ---- */
+.secure-pill {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  height: 32px;
+  width: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--wl-r-full);
+  background: transparent;
+  color: var(--wl-slate-400);
   cursor: pointer;
-  transition: all 0.2s var(--wl-ease);
+  overflow: hidden;
+  box-sizing: border-box;
+  transition:
+    width 0.3s var(--wl-ease),
+    min-width 0.3s var(--wl-ease),
+    padding 0.3s var(--wl-ease),
+    background-color 0.3s var(--wl-ease),
+    border-color 0.3s var(--wl-ease),
+    color 0.3s var(--wl-ease),
+    box-shadow 0.3s var(--wl-ease),
+    transform 0.15s var(--wl-ease);
 }
 
-.secure-toggle-btn:hover {
-  background: var(--wl-blue-pale);
-  color: var(--wl-blue);
+.secure-pill:hover {
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--wl-slate-600);
 }
 
-.secure-toggle-btn.secure-on {
+.secure-pill:active {
+  transform: scale(0.95);
+}
+
+.secure-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 14px;
+  font-size: 0.95rem;
+  line-height: 1;
+  transition: transform 0.3s var(--wl-ease);
+}
+
+.secure-pill-text {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0;
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  transition:
+    opacity 0.3s var(--wl-ease),
+    max-width 0.3s var(--wl-ease),
+    margin-left 0.3s var(--wl-ease);
+}
+
+/* ---- Active — expands into a green "Secure" pill ---- */
+.secure-pill.secure-on {
+  width: 98px;
+  min-width: 98px;
+  padding: 0 13px 0 6px;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.28);
   color: var(--wl-success);
 }
 
-.secure-toggle-btn.secure-on:hover {
-  background: rgba(16, 185, 129, 0.1);
+.secure-pill.secure-on:hover {
+  background: rgba(16, 185, 129, 0.18);
   color: var(--wl-success);
 }
 
+.secure-pill.secure-on .secure-pill-icon {
+  transform: translateX(-3px);
+}
+
+.secure-pill.secure-on .secure-pill-text {
+  opacity: 1;
+  max-width: 52px;
+  margin-left: 7px;
+}
+
+/* ---- Reusable toggle switch (used by settings/developer pages) ---- */
 .secure-toggle-switch {
   cursor: pointer;
   display: flex;
@@ -2014,34 +2258,6 @@ body.secure-mode-active #status {
 
 .secure-toggle-track.secure-on .secure-toggle-thumb {
   transform: translateX(16px);
-}
-
-.secure-label {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--wl-slate-400);
-  min-width: 26px;
-  letter-spacing: 0.02em;
-}
-
-.secure-label.secure-on {
-  color: var(--wl-success);
-}
-
-.secure-encryption-hint {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  font-size: 0.68rem;
-  color: var(--wl-success);
-  background: var(--wl-surface-elevated);
-  border: 1px solid var(--wl-border-subtle);
-  border-radius: var(--wl-r-sm);
-  padding: 4px 10px;
-  white-space: nowrap;
-  box-shadow: var(--wl-shadow-sm);
-  z-index: 1100;
-  animation: fade-in 0.3s var(--wl-ease);
 }
 
 /* ============================================
@@ -2096,6 +2312,92 @@ body.secure-mode-active #status {
 @keyframes float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
+}
+
+/* ============================================
+   HOMEPAGE CUSTOMIZATION — Developer options
+   ============================================ */
+:root {
+  --wl-home-accent: #2563EB;
+  --wl-home-secondary: #06B6D4;
+  --wl-home-accent-rgb: 37, 99, 235;
+}
+
+/* Scope theme tokens so homepage-only customization doesn't leak to the app */
+#login-section {
+  --wl-blue: var(--wl-home-accent);
+  --wl-cyan: var(--wl-home-secondary);
+  --wl-blue-soft: var(--wl-home-blue-soft, var(--wl-blue-soft));
+}
+
+.landing-logo {
+  align-items: center;
+}
+
+.landing-logo-texts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.landing-version {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--wl-slate-400);
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+}
+
+/* Ready button — idle animation styles (also used by the dev preview) */
+.ready-anim-pulse { animation: ready-pulse 2.8s var(--wl-ease) infinite; }
+.ready-anim-bounce { animation: ready-bounce 2.8s var(--wl-ease) infinite; }
+.ready-anim-wave { animation: ready-wave 3.4s var(--wl-ease) infinite; }
+
+.ready-anim-glow .connection-glow {
+  animation: ready-glow-breathe 2.6s ease-in-out infinite;
+}
+
+.ready-anim-ripple::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--wl-home-accent-rgb, 37, 99, 235), 0.4);
+  animation: ready-ripple 2.6s var(--wl-ease-out) infinite;
+  pointer-events: none;
+}
+
+.connection-circle-wrapper.busy,
+.connection-circle-wrapper.busy::before {
+  animation: none !important;
+}
+
+@keyframes ready-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes ready-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes ready-wave {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-5px) rotate(-1.2deg); }
+  75% { transform: translateY(5px) rotate(1.2deg); }
+}
+
+@keyframes ready-glow-breathe {
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.14); }
+}
+
+@keyframes ready-ripple {
+  0% { transform: scale(0.96); opacity: 0.9; }
+  100% { transform: scale(1.32); opacity: 0; }
 }
 
 /* ============================================
@@ -2159,6 +2461,161 @@ body.secure-mode-active #status {
 @media (min-width: 1200px) {
   #chat-display { max-width: 900px; margin: 0 auto; width: 100%; }
   .chat-input-section > div { max-width: 720px; margin: 0 auto; }
+}
+
+/* ============================================
+   DISPLAY PICTURE (Profile photo)
+   ============================================ */
+.profile-dp {
+  position: relative;
+  display: inline-block;
+}
+
+.profile-dp-avatar {
+  width: 96px; height: 96px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--wl-slate-200), var(--wl-slate-300));
+  color: var(--wl-slate-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+  cursor: pointer;
+  overflow: hidden;
+  border: 3px solid var(--wl-surface-elevated);
+  box-shadow: var(--wl-shadow-md), var(--wl-shadow-blue);
+  transition: transform 0.25s var(--wl-ease), box-shadow 0.25s var(--wl-ease);
+}
+
+.profile-dp-avatar:hover {
+  transform: scale(1.03);
+  box-shadow: var(--wl-shadow-lg), var(--wl-shadow-blue);
+}
+
+.profile-dp-avatar img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+
+.profile-dp-cam {
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--wl-surface);
+  background: linear-gradient(135deg, var(--wl-blue), var(--wl-indigo));
+  color: #fff;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: var(--wl-shadow-sm);
+  transition: transform 0.2s var(--wl-ease);
+}
+
+.profile-dp-cam:hover { transform: scale(1.1); }
+.profile-dp-cam:active { transform: scale(0.95); }
+
+/* Remote peer avatar in the chat header */
+.chat-avatar-img {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Crop modal */
+.dp-crop-stage {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto 14px;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: var(--wl-r-lg);
+  background:
+    conic-gradient(var(--wl-slate-200) 25%, var(--wl-slate-100) 0 50%, var(--wl-slate-200) 0 75%, var(--wl-slate-100) 0)
+    0 0 / 20px 20px;
+  touch-action: none;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px var(--wl-border-subtle);
+}
+
+.dp-crop-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-drag: none;
+}
+
+.dp-crop-stage canvas.dragging { cursor: grabbing; }
+
+.dp-crop-preview {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--wl-surface);
+  background: var(--wl-slate-100);
+  box-shadow: var(--wl-shadow-md);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dp-crop-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+.dp-crop-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--wl-blue-pale);
+  color: var(--wl-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s var(--wl-ease), color 0.2s var(--wl-ease), transform 0.2s var(--wl-ease);
+}
+
+.dp-crop-btn:hover { background: var(--wl-blue); color: #fff; }
+.dp-crop-btn:active { transform: scale(0.92); }
+
+.dp-crop-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--wl-text-secondary);
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+.dp-crop-controls input[type="range"] {
+  flex: 1;
+  accent-color: var(--wl-blue);
+}
+
+.dp-crop-hint {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--wl-text-muted);
+  margin: 10px 0 0;
 }
 
 /* ============================================
@@ -2326,6 +2783,25 @@ body.secure-mode-active #status {
   .file-card-icon { background: rgba(37, 99, 235, 0.15); }
   .file-count-badge { color: #94A3B8; }
   .file-send-bar { border-top-color: #334155; }
+
+  .profile-dp-avatar {
+    background: linear-gradient(135deg, #334155, #1E293B);
+    color: #94A3B8;
+    border-color: #334155;
+  }
+
+  .profile-dp-cam { border-color: #141C2E; }
+
+  .dp-crop-stage {
+    background:
+      conic-gradient(#475569 25%, #1E293B 0 50%, #475569 0 75%, #1E293B 0)
+      0 0 / 20px 20px;
+  }
+
+  .dp-crop-preview { border-color: #141C2E; background: #1E293B; }
+
+  .dp-crop-controls { color: #94A3B8; }
+  .dp-crop-hint { color: #64748B; }
 }
 
 /* ============================================
@@ -2334,4 +2810,126 @@ body.secure-mode-active #status {
 @media print {
   .header, .chat-input-section, #ai-btn, .attachment-menu { display: none !important; }
   body { overflow: visible; }
+}
+
+/* ============================================
+   PERSISTENT CONNECTION — HOSTED PAGES OVERLAY
+   ============================================ */
+.wl-page-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--wl-bg);
+}
+
+.wl-page-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.wl-conn-banner {
+  position: fixed;
+  top: calc(var(--wl-header) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--wl-r-full);
+  background: var(--wl-surface-glass);
+  -webkit-backdrop-filter: blur(var(--wl-blur));
+  backdrop-filter: blur(var(--wl-blur));
+  border: 1px solid var(--wl-border);
+  box-shadow: var(--wl-shadow-lg), var(--wl-shadow-blue);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--wl-text);
+  animation: wl-banner-in 0.35s var(--wl-ease) both;
+}
+
+.wl-conn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--wl-slate-400);
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.15);
+  flex-shrink: 0;
+}
+
+.wl-conn-banner.wl-conn-connected .wl-conn-dot {
+  background: var(--wl-success);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+  animation: wl-dot-pulse 2s var(--wl-ease) infinite;
+}
+
+.wl-conn-banner.wl-conn-connecting .wl-conn-dot {
+  background: var(--wl-warning);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+  animation: wl-dot-pulse 1.2s var(--wl-ease) infinite;
+}
+
+.wl-conn-text { white-space: nowrap; }
+
+.wl-conn-spacer { flex: 1; }
+
+.wl-conn-btn {
+  border: none;
+  background: linear-gradient(135deg, var(--wl-blue), var(--wl-indigo));
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 7px 14px;
+  border-radius: var(--wl-r-full);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.25s var(--wl-ease), box-shadow 0.25s var(--wl-ease);
+}
+
+.wl-conn-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--wl-shadow-blue);
+}
+
+.wl-conn-btn:active { transform: translateY(0); }
+
+.wl-conn-close {
+  border: none;
+  background: var(--wl-slate-100);
+  color: var(--wl-slate-600);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  transition: background 0.25s var(--wl-ease), color 0.25s var(--wl-ease), transform 0.25s var(--wl-ease);
+}
+
+.wl-conn-close:hover { background: var(--wl-danger-bg); color: var(--wl-danger); }
+.wl-conn-close:active { transform: scale(0.9); }
+
+@keyframes wl-banner-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@keyframes wl-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-conn-banner { animation: none; }
+  .wl-conn-dot { animation: none !important; }
 }

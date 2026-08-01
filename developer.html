@@ -19,6 +19,115 @@
     .dev-warning i { font-size: 0.85rem; }
     hr.dev-hr { border-color: var(--wl-border-subtle); margin: 16px 0; }
     .dev-section-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--wl-slate-400); font-weight: 700; margin-bottom: 12px; }
+
+    .dev-option { margin-bottom: 16px; }
+    .dev-option:last-child { margin-bottom: 0; }
+    .dev-option-label { font-size: 0.82rem; font-weight: 600; color: var(--wl-text); margin-bottom: 6px; display: block; }
+    .dev-option-hint { font-size: 0.72rem; color: var(--wl-text-secondary); margin-bottom: 6px; }
+
+    .seg-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .seg-btn {
+      flex: 1; min-width: 62px;
+      padding: 8px 10px;
+      font-size: 0.74rem; font-weight: 600;
+      color: var(--wl-slate-500);
+      background: var(--wl-slate-50);
+      border: 1px solid var(--wl-border-subtle);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s var(--wl-ease);
+    }
+    .seg-btn:hover { border-color: var(--wl-blue); color: var(--wl-blue); }
+    .seg-btn.active {
+      background: var(--wl-blue); color: #fff;
+      border-color: var(--wl-blue);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .color-row { display: flex; align-items: center; gap: 10px; }
+    .color-row input[type="color"] {
+      width: 46px; height: 36px; padding: 2px;
+      border-radius: 10px; border: 1px solid var(--wl-border-subtle);
+      background: var(--wl-surface); cursor: pointer; flex-shrink: 0;
+    }
+    .color-row .color-hex { font-size: 0.75rem; font-family: monospace; color: var(--wl-text-secondary); flex: 1; }
+    .btn-reset { font-size: 0.72rem; }
+
+    .preview-card {
+      border-radius: 18px;
+      background: var(--wl-surface);
+      border: 1px solid var(--wl-border-subtle);
+      padding: 18px;
+      box-shadow: var(--wl-shadow-md);
+    }
+    .preview-title {
+      font-size: 0.72rem; font-weight: 700; color: var(--wl-text-secondary);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+    }
+    .preview-title i { color: var(--wl-blue); }
+
+    .preview-chat-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--wl-surface-elevated);
+      border: 1px solid var(--wl-border-subtle);
+      transition: background 0.3s var(--wl-ease);
+    }
+    .preview-chat-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .preview-chat-right { display: flex; align-items: center; gap: 12px; color: var(--wl-slate-400); font-size: 1rem; }
+    .preview-chat-right .preview-secure-icon { color: var(--wl-success); }
+    .preview-offline-chip {
+      margin-top: 12px; padding: 8px 14px;
+      border-radius: 12px;
+      background: var(--wl-slate-50);
+      border: 1px dashed var(--wl-border-subtle);
+      display: flex; align-items: center;
+      font-size: 0.72rem; color: var(--wl-text-secondary);
+    }
+    .preview-note { font-size: 0.7rem; color: var(--wl-text-secondary); margin-top: 10px; }
+
+    .preview-home { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 8px 0; }
+    .preview-logo { display: flex; align-items: center; gap: 12px; }
+    .preview-logo-icon {
+      width: 46px; height: 46px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--wl-home-accent, #2563EB), var(--wl-home-secondary, #06B6D4));
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+      transition: background 0.3s var(--wl-ease);
+    }
+    .preview-logo-text { font-size: 1.1rem; font-weight: 800; color: var(--wl-slate-800); line-height: 1.2; }
+    .preview-version { display: block; font-size: 0.66rem; font-weight: 500; color: var(--wl-slate-400); }
+    .preview-ready-wrap { position: relative; width: 104px; height: 104px; }
+    .preview-ready-circle {
+      position: absolute; inset: 6px;
+      border-radius: 50%;
+      background: var(--wl-surface);
+      box-shadow: var(--wl-shadow-lg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; color: var(--wl-home-accent, var(--wl-blue));
+      transition: color 0.3s var(--wl-ease);
+    }
+    .preview-ready-label { font-size: 0.74rem; font-weight: 600; color: var(--wl-slate-500); }
+
+    .icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .icon-cell {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 10px 4px;
+      font-size: 0.68rem; font-weight: 600; color: var(--wl-slate-500);
+      background: var(--wl-slate-50);
+      border: 1px solid var(--wl-border-subtle);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s var(--wl-ease);
+    }
+    .icon-cell i { font-size: 1.05rem; color: var(--wl-slate-500); }
+    .icon-cell:hover { border-color: var(--wl-blue); color: var(--wl-blue); }
+    .icon-cell:hover i { color: var(--wl-blue); }
+    .icon-cell.active { background: var(--wl-blue); border-color: var(--wl-blue); color: #fff; }
+    .icon-cell.active i { color: #fff; }
   </style>
 </head>
 <body>
@@ -183,6 +292,245 @@
           </div>
         </div>
       </div>
+
+      <div class="page-section visible">
+        <div class="wl-card dev-card">
+          <h3><i class="fas fa-comment"></i>Chat Header Customization</h3>
+          <p style="font-size:0.82rem;color:var(--wl-text-secondary);margin-bottom:14px;">
+            Customize the connection status shown below the contact name inside the Chat Window.
+          </p>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Online / Offline Indicator Size</label>
+            <div class="seg-group" data-key="wl_chatStatusSize" data-default="normal">
+              <button class="seg-btn" data-value="small">Small</button>
+              <button class="seg-btn" data-value="normal">Normal</button>
+              <button class="seg-btn" data-value="large">Large</button>
+              <button class="seg-btn" data-value="xlarge">Extra Large</button>
+            </div>
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Indicator Style</label>
+            <div class="seg-group" data-key="wl_chatStatusStyle" data-default="circle">
+              <button class="seg-btn" data-value="circle">Circle</button>
+              <button class="seg-btn" data-value="dot">Dot</button>
+              <button class="seg-btn" data-value="filled">Filled Circle</button>
+              <button class="seg-btn" data-value="pulse">Pulse Dot</button>
+              <button class="seg-btn" data-value="square">Rounded Square</button>
+            </div>
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Indicator Color</label>
+            <div class="color-row">
+              <input type="color" data-color-key="wl_chatStatusColor" data-default="#10B981" value="#10B981">
+              <span class="color-hex" id="wl_chatStatusColorHex">#10B981</span>
+              <button class="btn btn-ghost btn-sm btn-reset" data-reset-key="wl_chatStatusColor">
+                <i class="fas fa-undo me-1"></i>Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Online Text <span class="text-muted" style="font-weight:400;">(max 15 characters)</span></label>
+            <input type="text" class="form-control form-control-sm" data-text-key="wl_chatOnlineText" maxlength="15" placeholder="Online">
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Offline Text <span class="text-muted" style="font-weight:400;">(max 15 characters)</span></label>
+            <input type="text" class="form-control form-control-sm" data-text-key="wl_chatOfflineText" maxlength="15" placeholder="Offline">
+          </div>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card dev-card">
+          <h3><i class="fas fa-palette"></i>Chat Header Appearance</h3>
+          <div class="dev-option">
+            <label class="dev-option-label">Header Background Color</label>
+            <div class="color-row">
+              <input type="color" data-color-key="wl_chatHeaderBg" data-default="#FFFFFF" value="#FFFFFF">
+              <span class="color-hex" id="wl_chatHeaderBgHex">Default</span>
+              <button class="btn btn-ghost btn-sm btn-reset" data-reset-key="wl_chatHeaderBg">
+                <i class="fas fa-undo me-1"></i>Reset
+              </button>
+            </div>
+          </div>
+          <hr class="dev-hr">
+          <div class="dev-toggle-row">
+            <div class="dev-toggle-info">
+              <h4>Show Chat Window Three-Dot Menu</h4>
+              <p>Display the options menu (Profile, Settings, etc.) inside the Chat Window header.</p>
+            </div>
+            <div class="dev-toggle-control">
+              <div class="secure-toggle-switch" data-toggle-key="wl_chatMenuVisible" data-default="false">
+                <div class="secure-toggle-track" data-track="wl_chatMenuVisible">
+                  <div class="secure-toggle-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <hr class="dev-hr">
+          <div class="dev-toggle-row">
+            <div class="dev-toggle-info">
+              <h4>Show Secure Mode Button</h4>
+              <p>Display the Secure Mode toggle button inside the Chat Window header.</p>
+            </div>
+            <div class="dev-toggle-control">
+              <div class="secure-toggle-switch" data-toggle-key="wl_chatSecureBtnVisible" data-default="true">
+                <div class="secure-toggle-track" data-track="wl_chatSecureBtnVisible">
+                  <div class="secure-toggle-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card dev-card">
+          <h3><i class="fas fa-eye"></i>Chat Header Preview</h3>
+          <p class="preview-note" style="margin-top:0;margin-bottom:14px;">Updates instantly as you customize.</p>
+          <div class="preview-card">
+            <div class="preview-title"><i class="fas fa-comment"></i>Chat Window Header</div>
+            <div class="preview-chat-header" id="previewChatHeader">
+              <div class="preview-chat-left">
+                <div class="chat-avatar"><i class="fas fa-user"></i></div>
+                <div class="header-identity-texts">
+                  <span class="chat-peer-name">Alex Carter</span>
+                  <span class="chat-status-row online status-size-normal status-style-circle" id="previewStatusRowOnline">
+                    <span class="chat-status-dot"></span>
+                    <span class="header-status" id="previewOnlineText">Online</span>
+                    <span class="secure-chat-badge preview-secure-badge">
+                      <i class="fas fa-shield-halved"></i><span>Text messages only</span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="preview-chat-right">
+                <i class="fas fa-shield-halved preview-secure-icon" id="previewSecurePill"></i>
+                <i class="fas fa-ellipsis-vertical" id="previewChatMenu"></i>
+              </div>
+            </div>
+            <div class="preview-offline-chip">
+              <span class="chat-status-row offline status-size-normal status-style-circle" id="previewStatusRowOffline">
+                <span class="chat-status-dot"></span>
+                <span class="header-status" id="previewOfflineText">Offline</span>
+                <span class="secure-chat-badge preview-secure-badge">
+                  <i class="fas fa-shield-halved"></i><span>Text messages only</span>
+                </span>
+              </span>
+            </div>
+            <label class="dev-option-hint" style="display:flex;align-items:center;gap:8px;margin-top:12px;margin-bottom:0;cursor:pointer;">
+              <input type="checkbox" id="previewSecureBadgeToggle" checked style="cursor:pointer;">
+              Show &quot;Text messages only&quot; badge (Secure Mode ON)
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card dev-card">
+          <h3><i class="fas fa-home"></i>Homepage Customization</h3>
+          <p style="font-size:0.82rem;color:var(--wl-text-secondary);margin-bottom:14px;">
+            Customize the WaveLite landing page look and feel.
+          </p>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Homepage Logo / Icon</label>
+            <div class="icon-grid" data-key="wl_homeIcon" data-default="fa-paper-plane">
+              <div class="icon-cell" data-value="fa-paper-plane"><i class="fa-solid fa-paper-plane"></i>Plane</div>
+              <div class="icon-cell" data-value="fa-rocket"><i class="fa-solid fa-rocket"></i>Rocket</div>
+              <div class="icon-cell" data-value="fa-bolt"><i class="fa-solid fa-bolt"></i>Bolt</div>
+              <div class="icon-cell" data-value="fa-star"><i class="fa-solid fa-star"></i>Star</div>
+              <div class="icon-cell" data-value="fa-compass"><i class="fa-solid fa-compass"></i>Compass</div>
+              <div class="icon-cell" data-value="fa-droplet"><i class="fa-solid fa-droplet"></i>Water</div>
+              <div class="icon-cell" data-value="fa-globe"><i class="fa-solid fa-globe"></i>Globe</div>
+              <div class="icon-cell" data-value="fa-heart"><i class="fa-solid fa-heart"></i>Heart</div>
+            </div>
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Primary Accent Color</label>
+            <div class="color-row">
+              <input type="color" data-color-key="wl_homeAccent" data-default="#2563EB" value="#2563EB">
+              <span class="color-hex" id="wl_homeAccentHex">#2563EB</span>
+              <button class="btn btn-ghost btn-sm btn-reset" data-reset-key="wl_homeAccent">
+                <i class="fas fa-undo me-1"></i>Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Secondary Color</label>
+            <div class="color-row">
+              <input type="color" data-color-key="wl_homeSecondary" data-default="#06B6D4" value="#06B6D4">
+              <span class="color-hex" id="wl_homeSecondaryHex">#06B6D4</span>
+              <button class="btn btn-ghost btn-sm btn-reset" data-reset-key="wl_homeSecondary">
+                <i class="fas fa-undo me-1"></i>Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="dev-option">
+            <label class="dev-option-label">Ready Button Animation</label>
+            <div class="seg-group" data-key="wl_readyAnim" data-default="pulse">
+              <button class="seg-btn" data-value="pulse">Pulse</button>
+              <button class="seg-btn" data-value="ripple">Ripple</button>
+              <button class="seg-btn" data-value="glow">Glow</button>
+              <button class="seg-btn" data-value="wave">Wave</button>
+              <button class="seg-btn" data-value="bounce">Bounce</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card dev-card">
+          <h3><i class="fas fa-eye"></i>Homepage Preview</h3>
+          <p class="preview-note" style="margin-top:0;margin-bottom:14px;">Updates instantly as you customize.</p>
+          <div class="preview-card" id="homepagePreview">
+            <div class="preview-home">
+              <div class="preview-logo">
+                <div class="preview-logo-icon" id="previewLogoIcon">
+                  <i class="fa-solid fa-paper-plane"></i>
+                </div>
+                <div class="preview-logo-text">WaveLite<span class="preview-version">Version 3.0.0</span></div>
+              </div>
+              <div class="preview-ready-wrap ready-anim-pulse" id="previewReadyWrap">
+                <div class="connection-glow"></div>
+                <div class="preview-ready-circle" id="previewReadyCircle"><i class="fas fa-plug"></i></div>
+              </div>
+              <div class="preview-ready-label">Ready</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-section visible">
+        <div class="wl-card dev-card">
+          <h3><i class="fas fa-robot"></i>AI Chat</h3>
+          <div class="dev-toggle-row" style="margin-bottom:14px;">
+            <div class="dev-toggle-info">
+              <h4>Enable AI Chat</h4>
+              <p>Show the AI Assistant button on the homepage.</p>
+            </div>
+            <div class="dev-toggle-control">
+              <div class="secure-toggle-switch" data-toggle-key="wl_aiChatEnabled" data-default="false">
+                <div class="secure-toggle-track" data-track="wl_aiChatEnabled">
+                  <div class="secure-toggle-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="dev-option">
+            <label class="dev-option-label">Gemini API Key</label>
+            <input type="password" class="form-control form-control-sm" id="geminiApiKey" placeholder="Paste your API key here" autocomplete="off">
+            <span class="text-success" id="geminiKeyStatus" style="font-size:0.72rem;"></span>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -232,7 +580,36 @@
 
       document.getElementById("devModeToggle").addEventListener("click", function () {
         currentDev = !currentDev;
-        localStorage.setItem("wl_devMode", currentDev ? "true" : "false");
+        if (!currentDev) {
+          localStorage.setItem("wl_devMode", "false");
+          localStorage.removeItem("wl_secureSync");
+          localStorage.removeItem("selectedStunServers");
+          localStorage.removeItem("wl_stunEnabled");
+          localStorage.removeItem("wl_turnEnabled");
+          localStorage.removeItem("turnServerUrl");
+          localStorage.removeItem("turnServerUser");
+          localStorage.removeItem("turnServerPass");
+          localStorage.removeItem("wl_chatStatusSize");
+          localStorage.removeItem("wl_chatStatusStyle");
+          localStorage.removeItem("wl_chatStatusColor");
+          localStorage.removeItem("wl_chatOnlineText");
+          localStorage.removeItem("wl_chatOfflineText");
+          localStorage.removeItem("wl_chatHeaderBg");
+          localStorage.removeItem("wl_chatMenuVisible");
+          localStorage.removeItem("wl_chatSecureBtnVisible");
+          localStorage.removeItem("wl_homeIcon");
+          localStorage.removeItem("wl_homeAccent");
+          localStorage.removeItem("wl_homeSecondary");
+          localStorage.removeItem("wl_readyAnim");
+          localStorage.removeItem("wl_aiChatEnabled");
+          localStorage.removeItem("gemini_api_key");
+          if (typeof window.opener !== "undefined" && window.opener && !window.opener.closed) {
+            try { window.opener.postMessage({ type: "wl_devModeChanged", enabled: false }, "*"); } catch (e) {}
+          }
+          window.location.replace("index.html");
+          return;
+        }
+        localStorage.setItem("wl_devMode", "true");
         updateDevToggle(currentDev);
         if (typeof window.opener !== "undefined" && window.opener && !window.opener.closed) {
           try { window.opener.postMessage({ type: "wl_devModeChanged", enabled: currentDev }, "*"); } catch (e) {}
@@ -339,6 +716,220 @@
         localStorage.setItem("wl_turnEnabled", currentTurnEnabled ? "true" : "false");
         updateTurnEnabledToggle(currentTurnEnabled);
       });
+
+      /* ---- UI Customization Controls ---- */
+      function hexToRgbString(hex) {
+        var h = (hex || "").replace("#", "");
+        if (h.length !== 6) return "37, 99, 235";
+        var r = parseInt(h.slice(0, 2), 16);
+        var g = parseInt(h.slice(2, 4), 16);
+        var b = parseInt(h.slice(4, 6), 16);
+        return r + ", " + g + ", " + b;
+      }
+
+      function notifyOpener() {
+        if (typeof window.opener !== "undefined" && window.opener && !window.opener.closed) {
+          try { window.opener.postMessage({ type: "wl_customizationsChanged" }, "*"); } catch (e) {}
+        }
+      }
+
+      /* ---- Segmented controls ---- */
+      document.querySelectorAll(".seg-group").forEach(function (group) {
+        var key = group.getAttribute("data-key");
+        var def = group.getAttribute("data-default") || "";
+        var val = localStorage.getItem(key) || def;
+        group.querySelectorAll(".seg-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var value = this.getAttribute("data-value");
+            localStorage.setItem(key, value);
+            group.querySelectorAll(".seg-btn").forEach(function (b) { b.classList.remove("active"); });
+            this.classList.add("active");
+            refreshPreviews();
+          });
+        });
+        group.querySelectorAll(".seg-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-value") === val);
+        });
+      });
+
+      /* ---- Icon grid ---- */
+      document.querySelectorAll(".icon-grid").forEach(function (group) {
+        var key = group.getAttribute("data-key");
+        var def = group.getAttribute("data-default") || "";
+        var val = localStorage.getItem(key) || def;
+        group.querySelectorAll(".icon-cell").forEach(function (cell) {
+          cell.addEventListener("click", function () {
+            var value = this.getAttribute("data-value");
+            localStorage.setItem(key, value);
+            group.querySelectorAll(".icon-cell").forEach(function (c) { c.classList.remove("active"); });
+            this.classList.add("active");
+            refreshPreviews();
+          });
+        });
+        group.querySelectorAll(".icon-cell").forEach(function (c) {
+          c.classList.toggle("active", c.getAttribute("data-value") === val);
+        });
+      });
+
+      /* ---- Color pickers ---- */
+      document.querySelectorAll("input[data-color-key]").forEach(function (input) {
+        var key = input.getAttribute("data-color-key");
+        var def = input.getAttribute("data-default") || "";
+        input.value = localStorage.getItem(key) || def;
+        var hexEl = document.getElementById(key + "Hex");
+        if (hexEl) hexEl.textContent = localStorage.getItem(key) ? (localStorage.getItem(key) || def) : (key === "wl_chatHeaderBg" ? "Default" : def);
+        input.addEventListener("input", function () {
+          localStorage.setItem(key, this.value);
+          var el = document.getElementById(key + "Hex");
+          if (el) el.textContent = this.value;
+          refreshPreviews();
+        });
+      });
+
+      /* ---- Reset buttons ---- */
+      document.querySelectorAll("[data-reset-key]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var key = this.getAttribute("data-reset-key");
+          localStorage.removeItem(key);
+          var input = document.querySelector('input[data-color-key="' + key + '"]');
+          if (input) {
+            var def = input.getAttribute("data-default") || "";
+            input.value = def;
+            var hexEl = document.getElementById(key + "Hex");
+            if (hexEl) hexEl.textContent = key === "wl_chatHeaderBg" ? "Default" : def;
+          }
+          refreshPreviews();
+        });
+      });
+
+      /* ---- Text inputs ---- */
+      document.querySelectorAll("input[data-text-key]").forEach(function (input) {
+        var key = input.getAttribute("data-text-key");
+        input.value = localStorage.getItem(key) || "";
+        input.addEventListener("input", function () {
+          localStorage.setItem(key, this.value.slice(0, 15));
+          refreshPreviews();
+        });
+      });
+
+      /* ---- Boolean toggles ---- */
+      document.querySelectorAll("[data-toggle-key]").forEach(function (switchEl) {
+        var key = switchEl.getAttribute("data-toggle-key");
+        var def = switchEl.getAttribute("data-default") !== "false";
+        var track = switchEl.querySelector(".secure-toggle-track");
+        var stored = localStorage.getItem(key);
+        var on = stored === null ? def : stored === "true";
+        function render() { if (track) track.classList.toggle("secure-on", on); }
+        render();
+        switchEl.addEventListener("click", function () {
+          on = !on;
+          localStorage.setItem(key, on ? "true" : "false");
+          render();
+          refreshPreviews();
+        });
+      });
+
+      /* ---- Preview helpers ---- */
+      function setPreviewRow(rowId, state, size, style, color) {
+        var row = document.getElementById(rowId);
+        if (!row) return;
+        row.className = "chat-status-row " + state + " status-size-" + size + " status-style-" + style;
+        row.style.setProperty("--wl-chat-status-color", color);
+      }
+
+      function updateChatHeaderPreview() {
+        var size = localStorage.getItem("wl_chatStatusSize") || "normal";
+        var style = localStorage.getItem("wl_chatStatusStyle") || "circle";
+        var color = localStorage.getItem("wl_chatStatusColor") || "#10B981";
+        var onlineText = (localStorage.getItem("wl_chatOnlineText") || "Online").slice(0, 15);
+        var offlineText = (localStorage.getItem("wl_chatOfflineText") || "Offline").slice(0, 15);
+        var headerBg = localStorage.getItem("wl_chatHeaderBg") || "";
+        var menuVisible = localStorage.getItem("wl_chatMenuVisible") === "true";
+        var secureVisible = localStorage.getItem("wl_chatSecureBtnVisible") !== "false";
+        var secureBadge = document.getElementById("previewSecureBadgeToggle") ?
+          document.getElementById("previewSecureBadgeToggle").checked : true;
+
+        setPreviewRow("previewStatusRowOnline", "online", size, style, color);
+        setPreviewRow("previewStatusRowOffline", "offline", size, style, color);
+        var onlineEl = document.getElementById("previewOnlineText");
+        if (onlineEl) onlineEl.textContent = onlineText;
+        var offlineEl = document.getElementById("previewOfflineText");
+        if (offlineEl) offlineEl.textContent = offlineText;
+
+        var header = document.getElementById("previewChatHeader");
+        if (header) header.style.background = headerBg || "";
+
+        var menuEl = document.getElementById("previewChatMenu");
+        if (menuEl) menuEl.style.display = menuVisible ? "" : "none";
+        var secEl = document.getElementById("previewSecurePill");
+        if (secEl) secEl.style.display = secureVisible ? "" : "none";
+
+        document.querySelectorAll(".preview-secure-badge").forEach(function (el) {
+          el.style.display = secureBadge ? "" : "none";
+        });
+      }
+
+      function updateHomepagePreview() {
+        var icon = localStorage.getItem("wl_homeIcon") || "fa-paper-plane";
+        var accent = localStorage.getItem("wl_homeAccent") || "#2563EB";
+        var secondary = localStorage.getItem("wl_homeSecondary") || "#06B6D4";
+        var anim = localStorage.getItem("wl_readyAnim") || "pulse";
+
+        var preview = document.getElementById("homepagePreview");
+        if (preview) {
+          preview.style.setProperty("--wl-home-accent", accent);
+          preview.style.setProperty("--wl-home-secondary", secondary);
+          preview.style.setProperty("--wl-home-accent-rgb", hexToRgbString(accent));
+        }
+
+        var iconEl = document.getElementById("previewLogoIcon");
+        if (iconEl) {
+          iconEl.querySelector("i").className = "fa-solid " + icon;
+          iconEl.style.background = "linear-gradient(135deg, " + accent + ", " + secondary + ")";
+        }
+
+        var wrap = document.getElementById("previewReadyWrap");
+        if (wrap) wrap.className = "preview-ready-wrap ready-anim-" + anim;
+      }
+
+      function refreshPreviews() {
+        updateChatHeaderPreview();
+        updateHomepagePreview();
+        notifyOpener();
+      }
+
+      /* ---- Preview secure badge toggle ---- */
+      var previewBadgeToggle = document.getElementById("previewSecureBadgeToggle");
+      if (previewBadgeToggle) {
+        previewBadgeToggle.addEventListener("change", function () {
+          document.querySelectorAll(".preview-secure-badge").forEach(function (el) {
+            el.style.display = this.checked ? "" : "none";
+          }, this);
+        });
+      }
+
+      /* ---- Gemini API key ---- */
+      var geminiKeyInput = document.getElementById("geminiApiKey");
+      if (geminiKeyInput) {
+        geminiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
+        geminiKeyInput.addEventListener("change", function () {
+          var key = this.value.trim();
+          if (key) {
+            localStorage.setItem("gemini_api_key", key);
+            var status = document.getElementById("geminiKeyStatus");
+            if (status) {
+              status.textContent = "Gemini API key saved";
+              setTimeout(function () { status.textContent = ""; }, 3000);
+            }
+          } else {
+            localStorage.removeItem("gemini_api_key");
+          }
+        });
+      }
+
+      /* ---- Init previews ---- */
+      updateChatHeaderPreview();
+      updateHomepagePreview();
     })();
   </script>
 </body>

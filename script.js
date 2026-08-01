@@ -1,7 +1,7 @@
 const SIGNALING_URL = '/signaling';
 
 let localConnection, dataChannel;
-let pollingInterval;
+let activeSession = null;
 let isManuallyConnecting = !1;
 let peerId = null;
 let mediaSendQueue = [];
@@ -10,8 +10,14 @@ let pingIntervalId = null;
 let mediaChannels = [];
 let mediaReceivingChunks = {};
 let lastPingReceivedTime = Date.now();
+let pendingDpChunks = new Map();
+let remoteProfileDp = null;
 
-const CONNECTION_TIMEOUT = 120000;
+const DEFAULT_SEARCH_TIMEOUT = 120;
+const MIN_SEARCH_TIMEOUT = 30;
+const MAX_SEARCH_TIMEOUT = 300;
+const SEARCH_INTERVAL = 3000;
+const ANSWER_POLL_INTERVAL = 4000;
 const CHUNK_TIMEOUT = 5000;
 const MAX_RETRIES = 5;
 const NUM_MEDIA_CHANNELS = 3;
@@ -20,10 +26,61 @@ const CHUNK_SIZE = 65536;
 const BUFFER_THRESHOLD = 262144;
 const ACK_TIMEOUT = 20000;
 
+function getSearchTimeout() {
+  const seconds = parseInt(localStorage.getItem("wl_searchTimeout"), 10);
+  if (isNaN(seconds)) return DEFAULT_SEARCH_TIMEOUT * 1000;
+  const clamped = Math.min(MAX_SEARCH_TIMEOUT, Math.max(MIN_SEARCH_TIMEOUT, seconds));
+  return clamped * 1000;
+}
+
 let secureEnabled = !1;
 let isUsingRelay = !1;
 
 const ENCODE_DECODE_URL = SIGNALING_URL;
+
+/* ---- Profile helpers (Name + Connection Key + Display Picture from localStorage) ---- */
+const PROFILE_DP_KEY = "wl_profileDp";
+const DP_MAX_BYTES = 200 * 1024;
+const DP_RENDER_SIZE = 400;
+
+function getProfileDp() {
+  return localStorage.getItem(PROFILE_DP_KEY) || "";
+}
+
+function getProfile() {
+  const name = (localStorage.getItem("peerName") || "").trim();
+  const peerId = (localStorage.getItem("peerIds") || "").trim();
+  if (
+    name.length >= 3 &&
+    peerId.length >= 3 &&
+    !/\s/.test(name) &&
+    !/\s/.test(peerId)
+  ) {
+    return { name: name, peerId: peerId, dp: getProfileDp() || null };
+  }
+  return null;
+}
+
+function getPeerName() {
+  const profile = getProfile();
+  return profile ? profile.name : "";
+}
+
+function getPeerId() {
+  const profile = getProfile();
+  return profile ? profile.peerId : "";
+}
+
+// Persistent per-user token. An offer stored by THIS browser always carries
+// this id, so a browser can never mistake an offer it created for a peer's.
+function getOwnSenderId() {
+  let id = localStorage.getItem("wl_senderId");
+  if (!id) {
+    id = "wl-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("wl_senderId", id);
+  }
+  return id;
+}
 
 const WL_DEFAULT_BLUE = "#2563EB";
 const WL_DEFAULT_CYAN = "#06B6D4";
@@ -43,43 +100,23 @@ let currentReceivingMessageId = null;
 let cancelledTransfers = new Set();
 
 $(document).ready(() => {
-  let savedProfilePeerId = localStorage.getItem("peerIds") || "";
-  let savedProfilePeerName = localStorage.getItem("peerName") || "";
-  if (savedProfilePeerName) {
-    $("#chat-username").val(savedProfilePeerName);
-    $("#peer-id").val(savedProfilePeerId);
-  }
-
   $("#peerIdSubmit").click(async function (e) {
     e.preventDefault();
-    isManuallyConnecting = !0;
-    var username = $("#chat-username").val().trim();
-    peerId = $("#peer-id").val().trim();
-    $("#chat-username").prop("disabled", !0);
-    $("#peer-id").prop("disabled", !0);
-    $("#name-error").text("");
-    $("#peer-error").text("");
-    let hasError = !1;
-
-    if (!username) {
-      username = "Anonymous";
-    }
-
-    if (!peerId) {
-      peerId = "peer123";
-    }
-
-    if (hasError) {
+    if (activeSession && activeSession.active) {
+      showAlert("A connection attempt is already in progress.");
       return;
     }
-
-    $("#peerIdSubmit").prop("disabled", !0).text("Connecting...");
-    $("#joinPeer").prop("disabled", !0).text("Join");
-    $("#peerId").val(peerId);
-    $("#peerBtnGroup").removeClass("d-flex").addClass("d-none");
+    const profile = getProfile();
+    if (!profile) {
+      showAlert("Please set up your profile first.");
+      window.openProfileModal();
+      return;
+    }
+    isManuallyConnecting = !0;
+    peerId = profile.peerId;
     $("#connectionStatusPanel").removeClass("d-none");
-    updateConnectionStatus("Connecting...", "5", !1);
-    startConnection(peerId, "connect");
+    updateConnectionStatus("Searching...", "5", !1);
+    startConnection(peerId);
   });
 
   $("#media-input-group").change((event) => {
@@ -122,13 +159,20 @@ $(document).ready(() => {
   });
 
   $("#btn-send-text").click(async () => {
-    const name = $("#chat-username").val() || "Anonymous";
+    const name = getPeerName() || "Peer";
     const rawMessage = $("#chat-message").val();
     const messageId = Date.now().toString();
 
     if (!rawMessage || !dataChannel || dataChannel.readyState !== "open") {
       console.warn("Cannot send text, dataChannel state:", dataChannel ? dataChannel.readyState : "undefined");
       showAlert("Please wait until the connection is established before sending a message.");
+      return;
+    }
+
+    const maxInline = secureEnabled ? 2000 : 4000;
+    if (rawMessage.length > maxInline) {
+      sendTextAsFile(rawMessage);
+      $("#chat-message").val("").focus();
       return;
     }
 
@@ -168,99 +212,495 @@ $(document).ready(() => {
     }
   });
 
-  $("#delete-all-btn").click(() => {
-    console.log('🗑️ Global cleanup requested');
-    fetch(SIGNALING_URL, {
-      method: "POST",
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ type: "cleanup", peerId: "" }),
-    }).then((res) => res.json())
-      .then((result) => {
-        console.log('✅ Global cleanup completed:', result);
-        showAlert(`Deleted all SDP entries: ${result.message}`, !1);
-        setTimeout(() => {
-          location.reload();
-        }, 3000);
-      }).catch((err) => {
-        console.error('❌ Global cleanup error:', err);
-        showAlert(`Error deleting SDP entries: ${err}`);
-      });
+  /* Header tap no longer cleans up signaling — cleanup now lives on Refresh. */
+
+  /* ---- Profile Modal ---- */
+  let profileCallback = null;
+
+  window.openProfileModal = function (callback) {
+    profileCallback = callback || null;
+    $("#profileNameInput").val(localStorage.getItem("peerName") || "");
+    $("#profileKeyInput").val(localStorage.getItem("peerIds") || "");
+    $("#profile-error").addClass("d-none").text("");
+    renderDpAvatar(document.getElementById("profileDpAvatar"), getProfileDp());
+    $("#profileModal").modal("show");
+  };
+
+  window.ensureProfile = function (callback) {
+    if (getProfile()) {
+      if (typeof callback === "function") callback();
+      return;
+    }
+    window.openProfileModal(callback);
+  };
+
+  $("#profileSaveBtn").click(function () {
+    const name = $("#profileNameInput").val().trim();
+    const key = $("#profileKeyInput").val().trim();
+    const errEl = $("#profile-error");
+
+    if (!name || name.length < 3) {
+      errEl.text("Name must be at least 3 characters long.").removeClass("d-none");
+      return;
+    }
+    if (!key || key.length < 3) {
+      errEl.text("Connection Key must be at least 3 characters long.").removeClass("d-none");
+      return;
+    }
+    if (/\s/.test(name)) {
+      errEl.text("Name cannot contain spaces.").removeClass("d-none");
+      return;
+    }
+    if (/\s/.test(key)) {
+      errEl.text("Connection Key cannot contain spaces.").removeClass("d-none");
+      return;
+    }
+
+    localStorage.setItem("peerName", name);
+    localStorage.setItem("peerIds", key);
+    $("#profileModal").modal("hide");
+    showAlert("Profile saved.", !1);
+    syncProfileWithPeer();
+
+    const cb = profileCallback;
+    profileCallback = null;
+    if (typeof cb === "function") {
+      setTimeout(cb, 250);
+    }
   });
 
-  $("#joinPeer").click(async function (e) {
+  /* ---- Display Picture (profile photo: pick, crop, compress, preview) ---- */
+
+  function renderDpAvatar(avatarEl, dataUrl) {
+    if (!avatarEl) return;
+    avatarEl.querySelectorAll("img").forEach(function (im) {
+      im.remove();
+    });
+    avatarEl.querySelectorAll("i").forEach(function (ic) {
+      ic.remove();
+    });
+    if (dataUrl) {
+      const el = document.createElement("img");
+      el.src = dataUrl;
+      el.alt = "Display picture";
+      el.draggable = false;
+      avatarEl.appendChild(el);
+    } else {
+      avatarEl.insertAdjacentHTML("afterbegin", '<i class="fas fa-user"></i>');
+    }
+  }
+
+  /* ---- Freehand crop editor (canvas-based) ---- */
+  const dpStageEl = document.getElementById("dpCropStage");
+  const dpStageCanvas = document.getElementById("dpCropCanvas");
+  const dpStageCtx = dpStageCanvas.getContext("2d");
+  const dpPreviewCanvas = document.getElementById("dpCropPreviewCanvas");
+  const dpPreviewCtx = dpPreviewCanvas.getContext("2d");
+  const DP_CROP_HANDLE = 14;
+  const DP_CROP_MIN_BOX = 40;
+
+  let cropSrc = null;
+  let cropW = 0;
+  let cropH = 0;
+  let cropStage = 0;
+  let cropScale = 1;
+  let cropMinScale = 1;
+  let cropVx = 0;
+  let cropVy = 0;
+  let cropBox = { x: 0, y: 0, w: 0, h: 0 };
+  const cropTouches = new Map();
+  let cropGesture = null;
+  let cropPinch = null;
+
+  function dpCropLocalPoint(e) {
+    const rect = dpStageCanvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function dpCropClampView() {
+    const maxX = Math.max(0, cropW - cropStage / cropScale);
+    const maxY = Math.max(0, cropH - cropStage / cropScale);
+    cropVx = Math.min(Math.max(cropVx, 0), maxX);
+    cropVy = Math.min(Math.max(cropVy, 0), maxY);
+  }
+
+  function dpCropClampBox() {
+    cropBox.w = Math.max(DP_CROP_MIN_BOX, Math.min(cropBox.w, cropStage));
+    cropBox.h = Math.max(DP_CROP_MIN_BOX, Math.min(cropBox.h, cropStage));
+    cropBox.x = Math.min(Math.max(cropBox.x, 0), Math.max(0, cropStage - cropBox.w));
+    cropBox.y = Math.min(Math.max(cropBox.y, 0), Math.max(0, cropStage - cropBox.h));
+  }
+
+  function dpCropSetScale(newScale, anchorX, anchorY) {
+    const maxScale = cropMinScale * 10;
+    newScale = Math.min(Math.max(newScale, cropMinScale), maxScale);
+    const srcX = cropVx + anchorX / cropScale;
+    const srcY = cropVy + anchorY / cropScale;
+    cropScale = newScale;
+    cropVx = srcX - anchorX / cropScale;
+    cropVy = srcY - anchorY / cropScale;
+    dpCropClampView();
+  }
+
+  function dpCropSyncSlider() {
+    $("#dpCropZoom").val(Math.max(1, +(cropScale / cropMinScale).toFixed(2)));
+  }
+
+  function dpCropFit() {
+    cropMinScale = Math.max(cropStage / cropW, cropStage / cropH);
+    cropScale = cropMinScale;
+    cropVx = cropW / 2 - cropStage / (2 * cropScale);
+    cropVy = cropH / 2 - cropStage / (2 * cropScale);
+    dpCropClampView();
+    const side = Math.round(cropStage * 0.72);
+    cropBox = {
+      x: Math.round((cropStage - side) / 2),
+      y: Math.round((cropStage - side) / 2),
+      w: side,
+      h: side,
+    };
+    dpCropClampBox();
+  }
+
+  function dpCropInit(img) {
+    cropSrc = document.createElement("canvas");
+    cropSrc.width = img.naturalWidth;
+    cropSrc.height = img.naturalHeight;
+    cropSrc.getContext("2d").drawImage(img, 0, 0);
+    cropW = cropSrc.width;
+    cropH = cropSrc.height;
+  }
+
+  function dpCropRender() {
+    if (!cropSrc) return;
+    const S = cropStage;
+    dpStageCtx.setTransform(1, 0, 0, 1, 0, 0);
+    dpStageCtx.clearRect(0, 0, S, S);
+    dpStageCtx.save();
+    dpStageCtx.imageSmoothingEnabled = true;
+    dpStageCtx.setTransform(cropScale, 0, 0, cropScale, -cropVx * cropScale, -cropVy * cropScale);
+    dpStageCtx.drawImage(cropSrc, 0, 0);
+    dpStageCtx.restore();
+
+    const b = cropBox;
+    dpStageCtx.fillStyle = "rgba(0,0,0,0.55)";
+    dpStageCtx.fillRect(0, 0, S, b.y);
+    dpStageCtx.fillRect(0, b.y + b.h, S, S - b.y - b.h);
+    dpStageCtx.fillRect(0, b.y, b.x, b.h);
+    dpStageCtx.fillRect(b.x + b.w, b.y, S - b.x - b.w, b.h);
+
+    dpStageCtx.strokeStyle = "#ffffff";
+    dpStageCtx.lineWidth = 2;
+    dpStageCtx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+
+    dpStageCtx.fillStyle = "#ffffff";
+    dpStageCtx.strokeStyle = "#2563EB";
+    dpStageCtx.lineWidth = 2;
+    const hs = 12;
+    const es = 8;
+    const handles = [
+      [b.x, b.y, hs],
+      [b.x + b.w / 2, b.y, es],
+      [b.x + b.w, b.y, hs],
+      [b.x + b.w, b.y + b.h / 2, es],
+      [b.x + b.w, b.y + b.h, hs],
+      [b.x + b.w / 2, b.y + b.h, es],
+      [b.x, b.y + b.h, hs],
+      [b.x, b.y + b.h / 2, es],
+    ];
+    for (const h of handles) {
+      dpStageCtx.fillRect(h[0] - h[2] / 2, h[1] - h[2] / 2, h[2], h[2]);
+      dpStageCtx.strokeRect(h[0] - h[2] / 2, h[1] - h[2] / 2, h[2], h[2]);
+    }
+
+    const sw = b.w / cropScale;
+    const sh = b.h / cropScale;
+    const sx = cropVx + b.x / cropScale;
+    const sy = cropVy + b.y / cropScale;
+    if (sw > 0 && sh > 0 && sx >= 0 && sy >= 0 && sx + sw <= cropW && sy + sh <= cropH) {
+      const pvW = dpPreviewCanvas.width;
+      const pvH = dpPreviewCanvas.height;
+      const fit = Math.max(pvW / sw, pvH / sh);
+      const dw = sw * fit;
+      const dh = sh * fit;
+      dpPreviewCtx.clearRect(0, 0, pvW, pvH);
+      dpPreviewCtx.imageSmoothingEnabled = true;
+      dpPreviewCtx.drawImage(cropSrc, sx, sy, sw, sh, (pvW - dw) / 2, (pvH - dh) / 2, dw, dh);
+    }
+  }
+
+  function dpCropHandleList(b) {
+    return [
+      [b.x, b.y, "tl"],
+      [b.x + b.w / 2, b.y, "t"],
+      [b.x + b.w, b.y, "tr"],
+      [b.x + b.w, b.y + b.h / 2, "r"],
+      [b.x + b.w, b.y + b.h, "br"],
+      [b.x + b.w / 2, b.y + b.h, "b"],
+      [b.x, b.y + b.h, "bl"],
+      [b.x, b.y + b.h / 2, "l"],
+    ];
+  }
+
+  function dpCropHitTest(p) {
+    const hs = DP_CROP_HANDLE;
+    const b = cropBox;
+    for (const h of dpCropHandleList(b)) {
+      if (Math.abs(p.x - h[0]) <= hs && Math.abs(p.y - h[1]) <= hs) {
+        return { mode: "resize", handle: h[2] };
+      }
+    }
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+      return { mode: "move" };
+    }
+    return { mode: "pan" };
+  }
+
+  dpStageCanvas.addEventListener("pointerdown", function (e) {
+    if (!cropSrc) return;
+    dpStageCanvas.setPointerCapture(e.pointerId);
+    cropTouches.set(e.pointerId, dpCropLocalPoint(e));
+    if (cropTouches.size === 2) {
+      const pts = Array.from(cropTouches.values());
+      cropPinch = {
+        dist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+        scale: cropScale,
+      };
+      cropGesture = null;
+      dpStageCanvas.classList.add("dragging");
+    } else if (cropTouches.size === 1) {
+      const hit = dpCropHitTest(dpCropLocalPoint(e));
+      cropGesture = {
+        mode: hit.mode,
+        handle: hit.handle || null,
+        startX: e.clientX,
+        startY: e.clientY,
+        boxStart: { x: cropBox.x, y: cropBox.y, w: cropBox.w, h: cropBox.h },
+        vxStart: cropVx,
+        vyStart: cropVy,
+        scaleStart: cropScale,
+      };
+      if (hit.mode !== "resize") dpStageCanvas.classList.add("dragging");
+    }
+  });
+
+  dpStageCanvas.addEventListener("pointermove", function (e) {
+    if (!cropSrc) return;
+    if (cropTouches.has(e.pointerId)) cropTouches.set(e.pointerId, dpCropLocalPoint(e));
+
+    if (cropPinch && cropTouches.size >= 2) {
+      const pts = Array.from(cropTouches.values());
+      const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      dpCropSetScale(cropPinch.scale * (dist / cropPinch.dist), mid.x, mid.y);
+      dpCropSyncSlider();
+      dpCropRender();
+      return;
+    }
+
+    if (!cropGesture) return;
+    const dx = e.clientX - cropGesture.startX;
+    const dy = e.clientY - cropGesture.startY;
+    const g = cropGesture;
+    if (g.mode === "pan") {
+      cropVx = g.vxStart - dx / cropScale;
+      cropVy = g.vyStart - dy / cropScale;
+      dpCropClampView();
+    } else if (g.mode === "move") {
+      cropBox.x = g.boxStart.x + dx;
+      cropBox.y = g.boxStart.y + dy;
+      dpCropClampBox();
+    } else if (g.mode === "resize") {
+      const b0 = g.boxStart;
+      const movesL = g.handle === "tl" || g.handle === "l" || g.handle === "bl";
+      const movesT = g.handle === "tl" || g.handle === "t" || g.handle === "tr";
+      const movesR = g.handle === "tr" || g.handle === "r" || g.handle === "br";
+      const movesB = g.handle === "bl" || g.handle === "b" || g.handle === "br";
+      let l = movesL ? b0.x + dx : b0.x;
+      let t = movesT ? b0.y + dy : b0.y;
+      let r = movesR ? b0.x + b0.w + dx : b0.x + b0.w;
+      let bottom = movesB ? b0.y + b0.h + dy : b0.y + b0.h;
+      if (r - l < DP_CROP_MIN_BOX) {
+        if (movesR) r = l + DP_CROP_MIN_BOX;
+        else l = r - DP_CROP_MIN_BOX;
+      }
+      if (bottom - t < DP_CROP_MIN_BOX) {
+        if (movesB) bottom = t + DP_CROP_MIN_BOX;
+        else t = bottom - DP_CROP_MIN_BOX;
+      }
+      cropBox = { x: l, y: t, w: r - l, h: bottom - t };
+      dpCropClampBox();
+    }
+    dpCropRender();
+  });
+
+  function dpCropPointerEnd(e) {
+    cropTouches.delete(e.pointerId);
+    if (cropTouches.size < 2) cropPinch = null;
+    cropGesture = null;
+    dpStageCanvas.classList.remove("dragging");
+    try { dpStageCanvas.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  dpStageCanvas.addEventListener("pointerup", dpCropPointerEnd);
+  dpStageCanvas.addEventListener("pointercancel", dpCropPointerEnd);
+
+  dpStageEl.addEventListener("wheel", function (e) {
+    if (!cropSrc) return;
     e.preventDefault();
-    isManuallyConnecting = !0;
-    const username = $("#chat-username").val().trim();
-    peerId = $("#peer-id").val().trim();
-    $("#chat-username").prop("disabled", !0);
-    $("#peer-id").prop("disabled", !0);
-    $("#name-error").text("");
-    $("#peer-error").text("");
-    let hasError = !1;
+    const p = dpCropLocalPoint(e);
+    const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    dpCropSetScale(cropScale * factor, p.x, p.y);
+    dpCropSyncSlider();
+    dpCropRender();
+  }, { passive: false });
 
-    if (!username) {
-      $("#name-error").text("Name is required");
-      $("#chat-username").prop("disabled", !1);
-      $("#peer-id").prop("disabled", !1);
-      hasError = !0;
-    }
+  function openDpCrop() {
+    if (!cropSrc) return;
+    $("#dpCropModal").modal("show");
+  }
 
-    if (!peerId) {
-      $("#peer-error").text("Peer ID is required");
-      $("#chat-username").prop("disabled", !1);
-      $("#peer-id").prop("disabled", !1);
-      hasError = !0;
-    }
-
-    if (hasError) {
-      return;
-    }
-
-    $("#joinPeer").prop("disabled", !0).text("Joining...");
-    $("#peerIdSubmit").prop("disabled", !0).text("Connect");
-    $("#peerId").val(peerId);
-    $("#peerBtnGroup").removeClass("d-flex").addClass("d-none");
-    $("#connectionStatusPanel").removeClass("d-none");
-    updateConnectionStatus("Joining...", "5", !1);
-    startConnection(peerId, "join");
+  $("#dpCropModal").on("shown.bs.modal", function () {
+    if (!cropSrc) return;
+    cropTouches.clear();
+    cropGesture = null;
+    cropPinch = null;
+    const size = Math.max(220, Math.min(dpStageEl.clientWidth, window.innerHeight - 300));
+    dpStageEl.style.height = size + "px";
+    cropStage = size;
+    dpStageCanvas.width = size;
+    dpStageCanvas.height = size;
+    dpPreviewCanvas.width = 96;
+    dpPreviewCanvas.height = 96;
+    dpCropFit();
+    dpCropSyncSlider();
+    dpCropRender();
   });
 
-  $("#confirmSavePeerBtn").click(async () => {
-    const peerIdInput = $("#peerIdToSave").val().trim();
-    const peerNameInput = $("#peerNameToSave").val().trim();
-    const alertBox = $("#save-peer-alert");
-    alertBox.addClass("d-none").text("");
-
-    if (!peerIdInput || !peerNameInput) {
-      alertBox.text("Peer ID or Name cannot be empty").removeClass("d-none");
-      return;
-    }
-
-    localStorage.setItem("peerIds", peerIdInput);
-    localStorage.setItem("peerName", peerNameInput);
-    showAlert(`Peer ID "${peerIdInput}" saved for notifications.`, !1);
-    const permission = await Notification.requestPermission();
-
-    if (permission !== "granted") {
-      alertBox.text("Notification permission denied. Cannot able to notify the joining request").removeClass("d-none");
-      return;
-    }
-
-    $("#savePeerModal").modal("hide");
+  $("#dpCropZoom").on("input", function () {
+    if (!cropSrc) return;
+    const val = parseFloat(this.value) || 1;
+    dpCropSetScale(cropMinScale * val, cropStage / 2, cropStage / 2);
+    dpCropRender();
   });
 
-  $("#settingBtn").click(function () {
-    const savedPeers = localStorage.getItem("peerIds") || "";
-    const savedPeersName = localStorage.getItem("peerName") || "";
+  $("#dpCropRotateBtn").on("click", function () {
+    if (!cropSrc) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = cropH;
+    canvas.height = cropW;
+    const ctx = canvas.getContext("2d");
+    ctx.translate(canvas.width, 0);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(cropSrc, 0, 0);
+    cropSrc = canvas;
+    cropW = cropSrc.width;
+    cropH = cropSrc.height;
+    dpCropFit();
+    dpCropSyncSlider();
+    dpCropRender();
+  });
 
-    if (savedPeers) {
-      $("#peerIdToSave").val(savedPeers);
-      $("#peerNameToSave").val(savedPeersName);
+  $("#profileDpPickBtn").on("click", function () {
+    $("#profileDpInput").trigger("click");
+  });
+
+  $("#profileDpInput").on("change", function () {
+    const file = this.files[0];
+    this.value = "";
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      showAlert("Please choose a JPG, PNG or WEBP image.");
+      return;
     }
+    if (file.size > 25 * 1024 * 1024) {
+      showAlert("Image is too large (max 25 MB).");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const img = new Image();
+      img.onload = function () {
+        dpCropInit(img);
+        openDpCrop();
+      };
+      img.onerror = function () {
+        showAlert("Could not read that image. Try another one.");
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 
-    loadApiKey();
+  function compressDp(sourceImg, sx, sy, sw, sh) {
+    return new Promise(function (resolve) {
+      let canvasW = DP_RENDER_SIZE;
+      let quality = 0.85;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const prefix = "data:image/jpeg;base64,";
+      let best = null;
+      for (;;) {
+        canvas.width = canvasW;
+        canvas.height = canvasW;
+        ctx.clearRect(0, 0, canvasW, canvasW);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvasW, canvasW);
+        const fit = Math.max(canvasW / sw, canvasW / sh);
+        const dw = sw * fit;
+        const dh = sh * fit;
+        ctx.drawImage(sourceImg, sx, sy, sw, sh, (canvasW - dw) / 2, (canvasW - dh) / 2, dw, dh);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        const bytes = Math.floor((dataUrl.length - prefix.length) * 3 / 4);
+        if (bytes <= DP_MAX_BYTES) {
+          best = dataUrl;
+          break;
+        }
+        if (quality > 0.55) {
+          quality -= 0.05;
+          continue;
+        }
+        if (canvasW > 256) {
+          canvasW -= 32;
+          quality = 0.85;
+          continue;
+        }
+        best = dataUrl;
+        break;
+      }
+      resolve(best);
+    });
+  }
+
+  $("#dpCropApplyBtn").on("click", function () {
+    if (!cropSrc) return;
+    const sw = cropBox.w / cropScale;
+    const sh = cropBox.h / cropScale;
+    let sx = cropVx + cropBox.x / cropScale;
+    let sy = cropVy + cropBox.y / cropScale;
+    sx = Math.max(0, Math.min(sx, cropW - sw));
+    sy = Math.max(0, Math.min(sy, cropH - sh));
+    const btn = this;
+    btn.disabled = true;
+    compressDp(cropSrc, sx, sy, sw, sh).then(function (dataUrl) {
+      btn.disabled = false;
+      localStorage.setItem(PROFILE_DP_KEY, dataUrl);
+      $("#dpCropModal").modal("hide");
+      renderDpAvatar(document.getElementById("profileDpAvatar"), dataUrl);
+      syncProfileWithPeer();
+      showAlert("Display picture updated.", !1);
+    });
+  });
+
+  $("#profileDpAvatar").on("click", function () {
+    const dataUrl = getProfileDp();
+    if (!dataUrl) return;
+    showProfileImagePreview(dataUrl, !0);
+  });
+
+  $("#chatAvatar").on("click", function (e) {
+    if (!remoteProfileDp) return;
+    e.stopPropagation();
+    showImagePreview(remoteProfileDp, "display-picture.jpg", null);
   });
 
   $(document).on("click", ".cancel-upload-btn", function () {
@@ -268,93 +708,19 @@ $(document).ready(() => {
     if (messageId) cancelFileTransfer(messageId);
   });
 
-  let hasPrompted = !1;
-
-  window.autoCheckInterval = setInterval(async () => {
-    if (isManuallyConnecting || hasPrompted) return;
-
-    const savedPeers = localStorage.getItem("peerIds") || "peer123";
-    const savedPeerName = localStorage.getItem("peerName") || "Anonymous";
-
-    if (!savedPeers) return;
-
-    const offer = await fetchSDP(savedPeers, "offer");
-
-    if (offer) {
-      if (Notification.permission === "granted" && document.visibilityState !== "visible") {
-        const notification = new Notification("Wavelite", {
-          body: `Peer "${savedPeers}" is requesting to connect.`,
-          icon: "/logo.png",
-        });
-
-        notification.onclick = function (event) {
-          event.preventDefault();
-          window.focus();
-          $("#autoJoinMessage").text(`Peer "${savedPeers}" is requesting to connect. Do you want to join?`);
-          const autoJoinModal = new bootstrap.Modal(document.getElementById("autoJoinModal"));
-          autoJoinModal.show();
-
-          $("#autoJoinConfirmBtn").off("click").on("click", () => {
-            autoJoinModal.hide();
-            setTimeout(() => {
-              isManuallyConnecting = !0;
-              $("#peer-id").val(savedPeers);
-              $("#chat-username").val(savedPeerName);
-              $("#joinPeer").click();
-            }, 300);
-          });
-        };
-      } else if (Notification.permission !== "denied") {
-        Notification.requestPermission().then((permission) => {
-          if (permission === "granted" && document.visibilityState !== "visible") {
-            new Notification("Wavelite", {
-              body: `Peer "${savedPeers}" is requesting to connect.`,
-              icon: "/logo.png",
-            });
-          }
-        });
-      }
-
-      hasPrompted = !0;
-
-      if (document.visibilityState === "visible") {
-        $("#autoJoinMessage").text(`Peer "${savedPeers}" is requesting to connect. Do you want to join?`);
-        const autoJoinModal = new bootstrap.Modal(document.getElementById("autoJoinModal"));
-        autoJoinModal.show();
-
-        $("#autoJoinConfirmBtn").off("click").on("click", () => {
-          autoJoinModal.hide();
-          setTimeout(() => {
-            isManuallyConnecting = !0;
-            $("#peer-id").val(savedPeers);
-            $("#chat-username").val(savedPeerName);
-            $("#joinPeer").click();
-          }, 300);
-        });
-      }
-
-      return;
-    }
-  }, 3000);
-
   /* ---- Secure Toggle ---- */
   function toggleSecure() {
     const newState = !secureEnabled;
     setSecureState(newState, !1);
     sendSecureState(newState);
   }
-  $("#secureToggleBtn, #secureToggleSwitch").on("click", toggleSecure);
+  $("#secureToggleBtn").on("click", toggleSecure);
 
   /* ---- Override reload to reset navbar ---- */
   const origReloadClick = $("#reloadBtn").off("click");
   $("#reloadBtn").on("click", function () {
     updateNavbarForHome();
     location.reload();
-  });
-
-  /* ---- Override disconnect to reset navbar ---- */
-  $(document).on("click", "#peerIdSubmit:contains('Disconnect')", function () {
-    updateNavbarForHome();
   });
 
   /* ---- 3-Tap Gesture: Enable Developer Mode ---- */
@@ -366,7 +732,11 @@ $(document).ready(() => {
     if (devTapCount >= 3) {
       devTapCount = 0;
       var current = isDevModeEnabled();
-      localStorage.setItem("wl_devMode", current ? "false" : "true");
+      if (current) {
+        resetDeveloperSettings();
+      } else {
+        localStorage.setItem("wl_devMode", "true");
+      }
       setDevMenuVisibility(!current);
       showAlert(current ? "Developer Mode Disabled" : "Developer Mode Enabled", !1);
     }
@@ -376,22 +746,17 @@ $(document).ready(() => {
   loadTheme();
   initDevMode();
   applySecureSyncTheme();
+  applyHomepageCustomization();
+  applyAiChatVisibility();
 
-  /* ---- Color Picker ---- */
-  $("#themeColorPicker").on("input", function () {
-    var color = $(this).val();
-    $("#themeColorValue").text(color);
-    localStorage.setItem("wl_themeColor", color);
-    applyThemeColor(color);
-    applySecureSyncTheme();
-    var st = document.getElementById('themeSaveStatus');
-    if (st) { st.textContent = 'Theme applied'; setTimeout(function(){st.textContent='';},2000); }
+  /* ---- Chat window 3-dot menu items ---- */
+  $("#chatProfileItem").on("click", function (e) {
+    e.preventDefault();
+    window.openProfileModal();
   });
-
-  /* ---- Reset Theme ---- */
-  $("#resetThemeBtn").click(function () {
-    resetTheme();
-    applySecureSyncTheme();
+  $("#chatReloadItem").on("click", function () {
+    updateNavbarForHome();
+    location.reload();
   });
 
   /* ---- PostMessage listener (developer page cross-tab sync) ---- */
@@ -402,123 +767,292 @@ $(document).ready(() => {
     if (e.data && e.data.type === "wl_secureSyncChanged") {
       applySecureSyncTheme();
     }
+    if (e.data && e.data.type === "wl_customizationsChanged") {
+      applyHomepageCustomization();
+      applyChatHeaderCustomization();
+      applyAiChatVisibility();
+      applySecureSyncTheme();
+    }
   });
+
+  /* ---- Header/3-dot menu must never stay visible on the chat window ----
+     Any code path that opens the chat (WebRTC, Jarvis, etc.) switches the
+     navbar automatically by observing the chat section's visibility. */
+  const wlChatSection = document.getElementById("chat-section");
+  if (wlChatSection) {
+    new MutationObserver(function () {
+      if (wlChatSection.classList.contains("d-none")) {
+        updateNavbarForHome();
+      } else {
+        updateNavbarForChat();
+      }
+    }).observe(wlChatSection, { attributes: true, attributeFilter: ["class"] });
+  }
 });
 
-async function startConnection(peerId, mode = "connect") {
-  console.log(`🚀 Starting connection for peerId: ${peerId} (mode: ${mode})`);
-  console.log(`🔍 Checking for existing offers...`);
-  const offerEntry = await fetchSDP(peerId, "offer");
-  console.log(`🔍 fetchSDP result:`, offerEntry);
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-  if (offerEntry && offerEntry.found) {
-    console.log(`✅ Offer found for peerId: ${peerId}, acting as answerer`);
-    console.log(`📦 Offer data:`, offerEntry);
-    await setupAnswerer(offerEntry);
-  } else {
-    console.log(`❌ No offer found for peerId: ${peerId}, offerEntry:`, offerEntry);
-
-    if (mode === "join") {
-      console.log(`❌ No offer found for peerId: ${peerId}, starting to poll for offers (Join mode)`);
-      startJoinConnection(peerId);
-    } else {
-      console.log(`❌ No offer found for peerId: ${peerId}, acting as offerer (Connect mode)`);
-      await setupOfferer(peerId);
-    }
+function clearPingInterval() {
+  if (pingIntervalId) {
+    clearInterval(pingIntervalId);
+    pingIntervalId = null;
   }
 }
 
-async function setupOfferer(peerId) {
-  console.log(`🔄 Setting up offerer for peerId: ${peerId}`);
-  localConnection = createPeerConnection();
-  dataChannel = localConnection.createDataChannel("chat");
+// ---------------------------------------------------------------------------
+// Connection lifecycle
+//
+// A single session owns at most ONE RTCPeerConnection and ONE chat DataChannel.
+// Role resolution (offerer vs answerer) is deterministic: we poll the offer
+// slot until a winner is decided. "Connected" is ONLY ever reported when the
+// chat DataChannel is actually open — SDP exchange and ICE completion alone
+// never open the chat UI.
+// ---------------------------------------------------------------------------
+
+async function startConnection(peerId) {
+  // Never allow two simultaneous attempts. Tear down any previous one.
+  if (activeSession && activeSession.active) {
+    await cancelConnection();
+  }
+  if (localConnection) {
+    try { localConnection.close(); } catch (e) {}
+    localConnection = null;
+  }
+  clearPingInterval();
+
+  const session = {
+    peerId,
+    active: !0,
+    cancelled: !1,
+    connected: !1,
+    pc: null,
+    chatChannel: null,
+    searchInterval: null,
+    answerInterval: null,
+    connectTimeout: null,
+    offerTimestamp: null,
+    startTime: Date.now(),
+    timeout: getSearchTimeout(),
+  };
+  activeSession = session;
+
+  session.stopPolling = function () {
+    if (session.searchInterval) {
+      clearInterval(session.searchInterval);
+      session.searchInterval = null;
+    }
+    if (session.answerInterval) {
+      clearInterval(session.answerInterval);
+      session.answerInterval = null;
+    }
+    if (session.connectTimeout) {
+      clearTimeout(session.connectTimeout);
+      session.connectTimeout = null;
+    }
+  };
+
+  session.closePC = function () {
+    if (session.pc) {
+      try { session.pc.close(); } catch (e) {}
+      if (localConnection === session.pc) localConnection = null;
+      session.pc = null;
+    }
+  };
+
+  isManuallyConnecting = !0;
+  $("#connectionStatusPanel").removeClass("d-none");
+  updateConnectionStatus("Searching...", "5", !1);
+
+  // Remove any leftover own answer so we can never consume it as an offerer.
+  const staleAnswer = await fetchSDP(peerId, "answer");
+  if (staleAnswer && staleAnswer.senderId === getOwnSenderId()) {
+    console.log(`🧹 Found stale own answer for peerId: ${peerId}, deleting it`);
+    await cleanupSignalingData(peerId, "answer");
+  }
+  if (!session.active || session.cancelled) return;
+
+  await resolveSession(session);
+}
+
+// Decide this session's role by examining the (single) offer slot.
+// Only ONE polling decision path runs at a time — never a search loop and an
+// answer loop simultaneously.
+async function resolveSession(session) {
+  let attempts = 0;
+  while (session.active && !session.cancelled && attempts < 5) {
+    attempts++;
+    const existingOffer = await fetchSDP(session.peerId, "offer");
+    if (!session.active || session.cancelled) return;
+
+    if (existingOffer) {
+      // A leftover offer we created ourselves must never be joined.
+      if (existingOffer.senderId && existingOffer.senderId === getOwnSenderId()) {
+        console.log(`🧹 Found stale own offer for peerId: ${session.peerId}, deleting it`);
+        await cleanupSignalingData(session.peerId, "offer");
+        continue;
+      }
+      console.log(`✅ Incoming offer found for peerId: ${session.peerId}, joining as answerer`);
+      await handleIncomingOffer(existingOffer, session);
+      return;
+    }
+
+    console.log(`🔄 No offer found for peerId: ${session.peerId}, becoming offerer`);
+    await setupOfferer(session);
+    return;
+  }
+  if (session.active && !session.cancelled) {
+    endSession(session, "Connection failed. Please try again.", !0);
+  }
+}
+
+async function handleIncomingOffer(offerEntry, session) {
+  if (!session.active || session.cancelled) return;
+  if (offerEntry.senderId && offerEntry.senderId === getOwnSenderId()) {
+    console.log(`⏭️ Ignoring own offer for peerId: ${session.peerId}`);
+    return;
+  }
+
+  session.stopPolling();
+  session.closePC();
+
+  try {
+    await setupAnswerer(offerEntry, session);
+    if (!session.active || session.cancelled) return;
+    // Answer submitted; connection completes only when the DataChannel opens.
+    updateConnectionStatus("Connecting...", "85", !1);
+    scheduleConnectTimeout(session);
+  } catch (error) {
+    console.error("❌ Error joining incoming offer:", error);
+    if (!session.cancelled) endSession(session, "Connection failed. Please try again.", !0);
+  }
+}
+
+async function setupOfferer(session) {
+  console.log(`🔄 Setting up offerer for peerId: ${session.peerId}`);
+  const offerDelay = 100 + Math.floor(Math.random() * 401);
+  console.log(`⏳ Delaying offer creation by ${offerDelay}ms to reduce collisions`);
+  await sleep(offerDelay);
+  if (!session.active || session.cancelled) {
+    console.log(`⏭️ Session no longer active, aborting offer setup`);
+    return;
+  }
+
+  const pc = createPeerConnection(session);
+  session.pc = pc;
+  localConnection = pc;
   mediaChannels = [];
 
+  dataChannel = pc.createDataChannel("chat");
+  session.chatChannel = dataChannel;
+  setupDataChannel(dataChannel, session);
+
   for (let i = 0; i < NUM_MEDIA_CHANNELS; i++) {
-    const channel = localConnection.createDataChannel(`media-${i}`);
+    const channel = pc.createDataChannel(`media-${i}`);
     setupMediaDataChannel(channel, i);
     mediaChannels.push(channel);
   }
 
-  setupDataChannel();
   updateConnectionStatus("Offer Creating...", "10", !1);
 
   try {
     console.log("🔄 Creating offer...");
-    const offer = await localConnection.createOffer();
+    const offer = await pc.createOffer();
     console.log("✅ Offer created successfully");
-    console.log("📦 Offer SDP:", JSON.stringify(offer).substring(0, 100) + "...");
-    await localConnection.setLocalDescription(offer);
-    console.log("✅ Local offer description set successfully");
+    await pc.setLocalDescription(offer);
     console.log("⏳ Waiting for ICE gathering to complete...");
-    await waitForIceGathering(localConnection);
+    await waitForIceGathering(pc);
     console.log("✅ ICE gathering completed");
-    console.log(`📤 Submitting offer SDP for peerId: ${peerId}`);
-    console.log("📦 Final offer SDP:", JSON.stringify(localConnection.localDescription).substring(0, 100) + "...");
-    await submitSDP(peerId, "offer", JSON.stringify(localConnection.localDescription));
+
+    if (!session.active || session.cancelled) {
+      session.closePC();
+      return;
+    }
+
+    console.log(`📤 Submitting offer SDP for peerId: ${session.peerId}`);
+    const submitResult = await submitSDP(session.peerId, "offer", JSON.stringify(pc.localDescription));
+    if (!session.active || session.cancelled) {
+      session.closePC();
+      return;
+    }
+
+    if (submitResult && submitResult.skipped) {
+      // Someone else won the offer slot first. Close our attempt and resolve
+      // the correct role against the stored offer (peer's → answerer).
+      console.log(`⏭️ Offer for peerId: ${session.peerId} already exists, not overwriting. Resolving role.`);
+      session.closePC();
+      await resolveSession(session);
+      return;
+    }
+
+    session.offerTimestamp = Date.now();
     console.log("✅ Offer SDP submitted successfully!");
-    updateConnectionStatus("Waiting for peer...", "100", !0);
+    updateConnectionStatus("Waiting for peer...", "70", !1);
 
-    let startTime = Date.now();
-    let pollCount = 0;
-    console.log(`⏰ Started polling for answers (timeout: ${CONNECTION_TIMEOUT / 1000}s, interval: 3s)`);
-
-    pollingInterval = setInterval(async () => {
-      pollCount++;
-      const elapsed = Date.now() - startTime;
-      console.log(`🔍 Poll #${pollCount} for answer (elapsed: ${Math.round(elapsed / 1000)}s)`);
-
-      if (elapsed > CONNECTION_TIMEOUT) {
-        console.log(`⏰ Connection timeout reached (${CONNECTION_TIMEOUT / 1000}s), stopping polling`);
-        clearInterval(pollingInterval);
-        $("#peerIdSubmit").prop("disabled", !1).text("Connect");
-        $("#joinPeer").prop("disabled", !1).text("Join");
-        showAlert("Connection timed out. Please try again or check peer ID.");
-        $("#delete-all-btn").click();
-        return;
-      }
-
-      const answerEntry = await fetchSDP(peerId, "answer");
-      const percent = Math.min((elapsed / CONNECTION_TIMEOUT) * 100, 99);
-      updateConnectionStatus("Waiting for peer...", percent, !0);
-
-      if (answerEntry) {
-        console.log(`✅ Answer SDP found for peerId: ${peerId} on poll #${pollCount}`);
-        console.log(`🛑 Stopping polling for answers`);
-        clearInterval(pollingInterval);
-
-        try {
-          console.log(`📦 Processing answer SDP...`);
-          const sdp = JSON.parse(answerEntry.sdp);
-          await localConnection.setRemoteDescription(new RTCSessionDescription(sdp));
-          updateConnectionStatus("Connected Successfully!", "100", !0);
-          console.log("✅ Remote description (answer) set successfully");
-          console.log(`🎉 Connection established successfully!`);
-          console.log(`🗑️ Cleaning up signaling data after successful connection`);
-          deletePeerFromSheet(peerId);
-        } catch (error) {
-          console.error("❌ Failed to set remote description (answer):", error);
-        }
-      } else {
-        console.log(`❌ No answer SDP found yet for peerId: ${peerId} (poll #${pollCount})`);
-      }
-    }, 4000);
+    session.answerInterval = setInterval(() => pollAnswer(session), ANSWER_POLL_INTERVAL);
+    pollAnswer(session);
   } catch (error) {
     console.error("Error setting up offerer:", error);
-    $("#peerIdSubmit").prop("disabled", !1).text("Connect");
-    $("#joinPeer").prop("disabled", !1).text("Join");
-    showAlert("Failed to establish connection. Please try again.");
+    if (!session.cancelled) endSession(session, "Failed to establish connection. Please try again.", !0);
   }
 }
 
-async function setupAnswerer(offerEntry) {
-  localConnection = createPeerConnection();
-  localConnection.ondatachannel = (event) => {
+async function pollAnswer(session) {
+  if (!session.active || session.cancelled) return;
+  if (Date.now() - session.startTime > session.timeout) {
+    console.log(`⏰ Connection timeout reached (${session.timeout / 1000}s), stopping polling`);
+    endSession(session, "Connection timed out. No peer found. Returning to Ready.", !0);
+    return;
+  }
+
+  const answerEntry = await fetchSDP(session.peerId, "answer");
+  if (!session.active || session.cancelled) return;
+  if (!answerEntry) return;
+
+  // Never consume an answer we created ourselves.
+  if (answerEntry.senderId === getOwnSenderId()) {
+    console.log(`⏭️ Ignoring own answer for peerId: ${session.peerId}, deleting it`);
+    await cleanupSignalingData(session.peerId, "answer");
+    return;
+  }
+
+  // An answer older than our offer is stale (mismatched SDP from a previous
+  // attempt) and must never be applied to the current PeerConnection.
+  if (answerEntry.timestamp && session.offerTimestamp && answerEntry.timestamp < session.offerTimestamp) {
+    console.log(`⏭️ Stale answer for peerId: ${session.peerId}, ignoring`);
+    return;
+  }
+
+  console.log(`✅ Answer SDP found for peerId: ${session.peerId}`);
+  session.stopPolling();
+  try {
+    const sdp = JSON.parse(answerEntry.sdp);
+    const pc = session.pc;
+    if (!pc) return;
+    await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+    if (!session.active || session.cancelled) return;
+    updateConnectionStatus("Connecting...", "85", !1);
+    scheduleConnectTimeout(session);
+  } catch (error) {
+    console.error("❌ Failed to set remote description (answer):", error);
+    if (!session.cancelled) endSession(session, "Connection failed. Please try again.", !0);
+  }
+}
+
+async function setupAnswerer(offerEntry, session) {
+  const pc = createPeerConnection(session);
+  session.pc = pc;
+  localConnection = pc;
+  mediaChannels = [];
+
+  pc.ondatachannel = (event) => {
     const channel = event.channel;
 
     if (channel.label === "chat") {
       dataChannel = channel;
-      setupDataChannel();
+      session.chatChannel = channel;
+      setupDataChannel(channel, session);
     } else if (channel.label.startsWith("media-")) {
       const index = parseInt(channel.label.split("-")[1]);
       if (!isNaN(index)) {
@@ -531,51 +1065,220 @@ async function setupAnswerer(offerEntry) {
   try {
     console.log("Parsing and setting remote offer...");
     const offerSDP = JSON.parse(offerEntry.sdp);
-    await localConnection.setRemoteDescription(new RTCSessionDescription(offerSDP));
+    await pc.setRemoteDescription(new RTCSessionDescription(offerSDP));
+    if (session.cancelled || !session.active) return;
     console.log("✅ Remote description (offer) set successfully");
     console.log("🔄 Creating answer...");
-    const answer = await localConnection.createAnswer();
+    const answer = await pc.createAnswer();
     console.log("✅ Answer created successfully");
-    console.log("📦 Answer SDP:", JSON.stringify(answer).substring(0, 100) + "...");
-    await localConnection.setLocalDescription(answer);
-    console.log("✅ Local answer description set successfully");
+    await pc.setLocalDescription(answer);
     console.log("⏳ Waiting for ICE gathering to complete...");
-    await waitForIceGathering(localConnection);
+    await waitForIceGathering(pc);
+    if (session.cancelled || !session.active) return;
     console.log("✅ ICE gathering completed");
     console.log(`📤 Submitting answer SDP for peerId: ${offerEntry.peerId}`);
-    console.log("📦 Final answer SDP:", JSON.stringify(localConnection.localDescription).substring(0, 100) + "...");
-    await submitSDP(offerEntry.peerId, "answer", JSON.stringify(localConnection.localDescription));
+    await submitSDP(offerEntry.peerId, "answer", JSON.stringify(pc.localDescription));
+    if (session.cancelled || !session.active) return;
     console.log("✅ Answer SDP submitted successfully!");
     console.log(`🗑️ Cleaning up offer data after submitting answer`);
-    cleanupSignalingData(offerEntry.peerId, "offer");
+    await cleanupSignalingData(offerEntry.peerId, "offer");
   } catch (error) {
     console.error("❌ Error setting up answerer:", error);
-    $("#peerIdSubmit").prop("disabled", !1).text("Connect");
-    $("#joinPeer").prop("disabled", !1).text("Join");
-    showAlert("Failed to establish connection. Please try again.");
+    throw error;
   }
 }
 
-function createPeerConnection() {
-  const stunEnabled = localStorage.getItem("wl_stunEnabled") !== "false";
-  const turnEnabled = localStorage.getItem("wl_turnEnabled") !== "false";
+function scheduleConnectTimeout(session) {
+  if (session.connectTimeout) clearTimeout(session.connectTimeout);
+  const remaining = session.timeout - (Date.now() - session.startTime);
+  if (remaining <= 0) {
+    endSession(session, "Connection timed out. No peer found. Returning to Ready.", !0);
+    return;
+  }
+  session.connectTimeout = setTimeout(() => {
+    if (!session.active || session.cancelled || session.connected) return;
+    endSession(session, "Connection timed out. No peer found. Returning to Ready.", !0);
+  }, remaining);
+}
+
+// The ONLY place the chat UI may open: the chat DataChannel is open.
+function handleConnected(session, channel) {
+  if (!session || !session.active || session.cancelled) return;
+  if (session.connected) return;
+  if (session.chatChannel && session.chatChannel !== channel) return;
+  session.connected = !0;
+  session.stopPolling();
+  updateConnectionStatus("Connected Successfully!", "100", !0);
+  setChatStatus("Online");
+  console.log(`🎉 Connection established successfully for peerId: ${session.peerId}`);
+  console.log(`🗑️ Cleaning up signaling data after successful connection`);
+  deletePeerFromSheet(session.peerId);
+  isManuallyConnecting = !1;
+
+  clearPingInterval();
+  pingIntervalId = setInterval(() => {
+    if (dataChannel && dataChannel.readyState === "open") {
+      dataChannel.send(JSON.stringify({ type: "ping", timestamp: Date.now() }));
+    }
+  }, PING_INTERVAL);
+
+  try {
+    sendProfileHandshake(channel);
+  } catch (e) {
+    console.error("Failed to send profile handshake:", e);
+  }
+
+  transitionToChat();
+  updateConnectionBanner();
+}
+
+// Sends the profile handshake exactly once when the chat DataChannel opens.
+// The Base64 DP can exceed the DataChannel's max message size, so it is sent
+// as a sequence of small chunk messages right after the username message.
+// Ordered, reliable DataChannels preserve order, so chunks reassemble in order.
+function sendProfileHandshake(channel) {
+  if (!channel || channel.readyState !== "open") return;
+  const name = truncateName(getPeerName() || "Peer");
+  const dp = getProfileDp();
+  if (!dp) {
+    channel.send(JSON.stringify({ type: "username", name, dp: null }));
+    return;
+  }
+  const CHUNK = 16384;
+  const dpId = "dp" + Date.now().toString(36);
+  const total = Math.ceil(dp.length / CHUNK);
+  channel.send(JSON.stringify({ type: "username", name, dpMeta: { id: dpId, total: total, chunk: CHUNK } }));
+  for (let i = 0; i < total; i++) {
+    channel.send(JSON.stringify({
+      type: "dpchunk",
+      id: dpId,
+      index: i,
+      data: dp.slice(i * CHUNK, (i + 1) * CHUNK),
+    }));
+  }
+}
+
+// Re-sends the current profile (name + DP) over an active chat channel.
+// Used both at connect time and whenever the user changes their profile so
+// the peer sees updates immediately without reconnecting or refreshing.
+function syncProfileWithPeer() {
+  if (dataChannel && dataChannel.readyState === "open") {
+    try {
+      sendProfileHandshake(dataChannel);
+    } catch (e) {
+      console.error("Failed to sync profile with peer:", e);
+    }
+  }
+}
+
+// Renders the remote peer's display picture into the chat header and keeps
+// the latest value in remoteProfileDp so it can be previewed on click.
+function renderRemoteDp(dataUrl) {
+  remoteProfileDp = dataUrl || null;
+  const avatar = document.getElementById("chatAvatar");
+  if (!avatar) return;
+  const img = avatar.querySelector("img.chat-avatar-img");
+  if (dataUrl) {
+    if (!img) {
+      const icon = avatar.querySelector("i");
+      if (icon) icon.remove();
+      const el = document.createElement("img");
+      el.className = "chat-avatar-img";
+      el.alt = "";
+      el.draggable = false;
+      avatar.appendChild(el);
+    }
+    avatar.querySelector("img.chat-avatar-img").src = dataUrl;
+  } else {
+    if (img) img.remove();
+    if (!avatar.querySelector("i")) {
+      avatar.insertAdjacentHTML("afterbegin", '<i class="fas fa-user"></i>');
+    }
+  }
+}
+
+function endSession(session, message, isError) {
+  if (!session || !session.active) return;
+  session.active = !1;
+  session.cancelled = !0;
+  session.stopPolling();
+  session.closePC();
+  if (activeSession === session) activeSession = null;
+  isManuallyConnecting = !1;
+  clearPingInterval();
+  setChatStatus("Offline");
+  $("#connectionStatusPanel").addClass("d-none");
+  if (typeof window.stopConnectionCircle === "function") window.stopConnectionCircle();
+  deletePeerFromSheet(session.peerId);
+  if (message) showAlert(message, isError);
+  updateConnectionBanner();
+}
+
+function handleDisconnect(session, message) {
+  if (!session || !session.active) return;
+  const wasConnected = !!session.connected;
+  session.active = !1;
+  session.cancelled = !0;
+  session.stopPolling();
+  session.closePC();
+  if (activeSession === session) activeSession = null;
+  isManuallyConnecting = !1;
+  clearPingInterval();
+  setChatStatus("Offline");
+  if (typeof window.stopConnectionCircle === "function") window.stopConnectionCircle();
+  deletePeerFromSheet(session.peerId);
+  if (wasConnected) {
+    showPeerOfflineModal();
+  } else {
+    $("#connectionStatusPanel").addClass("d-none");
+    showAlert(message || "Connection failed. Please try again.", !0);
+  }
+  updateConnectionBanner();
+}
+
+window.cancelConnection = async function () {
+  if (activeSession) {
+    const session = activeSession;
+    console.log(`❌ Connection attempt cancelled and cleaned up for peerId: ${session.peerId}`);
+    session.active = !1;
+    session.cancelled = !0;
+    session.stopPolling();
+    session.closePC();
+    if (activeSession === session) activeSession = null;
+    clearPingInterval();
+    if (typeof window.stopConnectionCircle === "function") window.stopConnectionCircle();
+    await deletePeerFromSheet(session.peerId);
+  } else {
+    if (typeof window.stopConnectionCircle === "function") window.stopConnectionCircle();
+  }
+  isManuallyConnecting = !1;
+  $("#connectionStatusPanel").addClass("d-none");
+};
+
+function createPeerConnection(session) {
+  const devMode = isDevModeEnabled();
   const iceServers = [];
 
-  if (stunEnabled) {
-    const savedStuns = JSON.parse(localStorage.getItem("selectedStunServers") || "[]");
+  if (!devMode || localStorage.getItem("wl_stunEnabled") !== "false") {
+    let savedStuns = [];
+    if (devMode) {
+      try { savedStuns = JSON.parse(localStorage.getItem("selectedStunServers") || "[]"); } catch (e) { savedStuns = []; }
+    }
     const stunServers = savedStuns.length >= 1 ? savedStuns : ["stun:global.stun.twilio.com:3478"];
     stunServers.forEach(function (url) { iceServers.push({ urls: url }); });
   }
 
-  if (turnEnabled) {
-    const savedTurnUrl = localStorage.getItem("turnServerUrl") || "";
+  if (!devMode || localStorage.getItem("wl_turnEnabled") !== "false") {
+    const savedTurnUrl = devMode ? (localStorage.getItem("turnServerUrl") || "") : "";
     if (savedTurnUrl) {
       const turnConfig = { urls: savedTurnUrl };
-      const savedTurnUser = localStorage.getItem("turnServerUser") || "";
-      const savedTurnPass = localStorage.getItem("turnServerPass") || "";
-      if (savedTurnUser && savedTurnPass) {
-        turnConfig.username = savedTurnUser;
-        turnConfig.credential = savedTurnPass;
+      if (devMode) {
+        const savedTurnUser = localStorage.getItem("turnServerUser") || "";
+        const savedTurnPass = localStorage.getItem("turnServerPass") || "";
+        if (savedTurnUser && savedTurnPass) {
+          turnConfig.username = savedTurnUser;
+          turnConfig.credential = savedTurnPass;
+        }
       }
       iceServers.push(turnConfig);
     }
@@ -592,6 +1295,11 @@ function createPeerConnection() {
 
   isUsingRelay = !1;
 
+  // Status and connection transitions must only ever come from the CURRENT
+  // PeerConnection. Old/closing connections are ignored so their terminal
+  // events cannot flip the UI back to Offline after we already moved on.
+  const isCurrentPc = () => session && session.pc === pc;
+
   pc.onicecandidate = (e) => {
     if (e.candidate && e.candidate.candidate) {
       if (e.candidate.candidate.indexOf("typ relay") !== -1) {
@@ -601,13 +1309,35 @@ function createPeerConnection() {
   };
 
   pc.oniceconnectionstatechange = () => {
-    console.log("ICE connection state:", pc.iceConnectionState);
-    const $status = $("#status");
+    if (!isCurrentPc()) return;
+    const s = pc.iceConnectionState;
+    console.log("ICE connection state:", s);
+    if (["connected", "completed"].includes(s)) {
+      setChatStatus("Online");
+    } else if (["disconnected", "failed", "closed"].includes(s)) {
+      setChatStatus("Offline");
+    }
+  };
 
-    if (["connected", "completed"].includes(pc.iceConnectionState)) {
-      $status.text("Online");
-    } else if (["disconnected", "failed", "closed"].includes(pc.iceConnectionState)) {
-      $status.text("Offline");
+  pc.onconnectionstatechange = () => {
+    if (!isCurrentPc()) return;
+    const s = pc.connectionState;
+    console.log("PC connection state:", s);
+
+    if (s === "connected") {
+      setChatStatus("Online");
+      // Chat may open only once the chat DataChannel is actually open.
+      if (session.chatChannel && session.chatChannel.readyState === "open") {
+        handleConnected(session, session.chatChannel);
+      }
+    } else if (["disconnected", "failed", "closed"].includes(s)) {
+      if (session.connected) {
+        handleDisconnect(session, "Connection lost.");
+      } else if (s === "failed") {
+        if (!session.cancelled) endSession(session, "Connection failed. Please try again.", !0);
+      } else {
+        setChatStatus("Offline");
+      }
     }
   };
 
@@ -617,14 +1347,24 @@ function createPeerConnection() {
 function waitForIceGathering(pc) {
   updateConnectionStatus("ICE Gathering...", "80", !1);
   return new Promise((resolve) => {
-    if (pc.iceGatheringState === "complete") return resolve();
+    if (pc.iceGatheringState === "complete") {
+      resolve();
+      return;
+    }
 
-    const checkState = () => {
-      if (pc.iceGatheringState === "complete") {
-        pc.removeEventListener("icegatheringstatechange", checkState);
-        resolve();
-      }
+    let finished = !1;
+    const finish = () => {
+      if (finished) return;
+      finished = !0;
+      pc.removeEventListener("icegatheringstatechange", checkState);
+      clearTimeout(timeout);
+      resolve();
     };
+    const checkState = () => {
+      if (pc.iceGatheringState === "complete") finish();
+    };
+    // Guard against a never-completing gather (e.g. blocked STUN).
+    const timeout = setTimeout(finish, 8000);
 
     pc.addEventListener("icegatheringstatechange", checkState);
   });
@@ -636,12 +1376,13 @@ async function submitSDP(peerId, role, sdp) {
   try {
     console.log(`📤 Submitting ${role} SDP for peerId: ${peerId}`);
     console.log(`📦 SDP data: ${sdp.substring(0, 100)}...`);
+    const requestBody = { type: role, peerId: peerId, data: sdp, senderId: getOwnSenderId() };
     const response = await fetch(SIGNALING_URL, {
       method: "POST",
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ type: role, peerId: peerId, data: sdp }),
+      body: JSON.stringify(requestBody),
     });
 
     if (!response.ok) {
@@ -651,6 +1392,7 @@ async function submitSDP(peerId, role, sdp) {
     const result = await response.json();
     console.log(`✅ Submitted ${role} SDP for peerId: ${peerId}`, result);
     updateConnectionStatus(`${role} Submitted`, "99", !1);
+    return result;
   } catch (error) {
     console.error(`❌ Error submitting ${role} SDP:`, error);
     throw error;
@@ -682,6 +1424,7 @@ async function fetchSDP(peerId, role) {
         peerId: result.peerId,
         role: role,
         sdp: result.data,
+        senderId: result.senderId || null,
         timestamp: result.timestamp,
         found: !0,
       };
@@ -816,11 +1559,40 @@ function isDevModeEnabled() {
   return localStorage.getItem('wl_devMode') === 'true';
 }
 
+function resetDeveloperSettings() {
+  localStorage.setItem("wl_devMode", "false");
+  localStorage.removeItem("wl_secureSync");
+  localStorage.removeItem("selectedStunServers");
+  localStorage.removeItem("wl_stunEnabled");
+  localStorage.removeItem("wl_turnEnabled");
+  localStorage.removeItem("turnServerUrl");
+  localStorage.removeItem("turnServerUser");
+  localStorage.removeItem("turnServerPass");
+  localStorage.removeItem("wl_chatStatusSize");
+  localStorage.removeItem("wl_chatStatusStyle");
+  localStorage.removeItem("wl_chatStatusColor");
+  localStorage.removeItem("wl_chatOnlineText");
+  localStorage.removeItem("wl_chatOfflineText");
+  localStorage.removeItem("wl_chatHeaderBg");
+  localStorage.removeItem("wl_chatMenuVisible");
+  localStorage.removeItem("wl_chatSecureBtnVisible");
+  localStorage.removeItem("wl_homeIcon");
+  localStorage.removeItem("wl_homeAccent");
+  localStorage.removeItem("wl_homeSecondary");
+  localStorage.removeItem("wl_readyAnim");
+  localStorage.removeItem("wl_aiChatEnabled");
+  localStorage.removeItem("gemini_api_key");
+}
+
 function setDevMenuVisibility(show) {
   const item = document.getElementById('devMenuItem');
   const divider = document.getElementById('devMenuDivider');
+  const chatItem = document.getElementById('chatDevItem');
+  const chatDivider = document.getElementById('chatDevMenuDivider');
   if (item) item.classList.toggle('d-none', !show);
   if (divider) divider.classList.toggle('d-none', !show);
+  if (chatItem) chatItem.classList.toggle('d-none', !show);
+  if (chatDivider) chatDivider.classList.toggle('d-none', !show);
 }
 
 function initDevMode() {
@@ -829,7 +1601,7 @@ function initDevMode() {
 
 /* ---- Secure Sync Preference ---- */
 function isSecureSyncEnabled() {
-  return localStorage.getItem('wl_secureSync') !== 'false';
+  return !isDevModeEnabled() || localStorage.getItem('wl_secureSync') !== 'false';
 }
 
 function applySecureSyncTheme() {
@@ -837,30 +1609,22 @@ function applySecureSyncTheme() {
   applyThemeColor(wlCustomThemeColor || localStorage.getItem('wl_themeColor') || WL_DEFAULT_BLUE);
 }
 
-function setupDataChannel() {
-  if (!peerId) {
-    console.error("peerId is undefined in setupDataChannel");
-    return;
-  }
+function setupDataChannel(channel, session) {
+  // Handlers must be attached exactly once per channel — a chat channel is
+  // never set up twice, so no duplicate onopen/onmessage/onclose can exist.
+  if (channel._wlSetupDone) return;
+  channel._wlSetupDone = !0;
 
-  dataChannel.onopen = () => {
-    console.log("Data channel opened for peerId:", peerId);
-    deletePeerFromSheet(peerId);
-
-    pingIntervalId = setInterval(() => {
-      if (dataChannel.readyState === "open") {
-        dataChannel.send(JSON.stringify({ type: "ping", timestamp: Date.now() }));
-      }
-    }, PING_INTERVAL);
-
-    dataChannel.send(JSON.stringify({
-      type: "username",
-      name: truncateName($("#chat-username").val() || "Anonymous"),
-    }));
-    transitionToChat();
+  channel.onopen = () => {
+    console.log("Data channel opened for peerId:", session ? session.peerId : peerId);
+    if (!session) session = activeSession;
+    if (!session || !session.active || session.cancelled) return;
+    if (session.chatChannel && session.chatChannel !== channel) return;
+    // The chat UI may ONLY open here — a real, open DataChannel.
+    handleConnected(session, channel);
   };
 
-  dataChannel.onmessage = (e) => {
+  channel.onmessage = (e) => {
     if (e.data instanceof ArrayBuffer) {
       const view = new Uint32Array(e.data, 0, 4);
       const [transferIndex, majorIndex, chunkIndex, totalChunks] = view;
@@ -1092,18 +1856,42 @@ function setupDataChannel() {
         }
       } else if (msg.type === "username") {
         console.log("Received peer username:", msg.name);
-        $("#headerBtnName").text(msg.name).addClass("text-capitalize");
+        $("#chatPeerName").text(msg.name).addClass("text-capitalize");
+        pendingDpChunks.clear();
+        if (msg.dpMeta && msg.dpMeta.total > 0) {
+          pendingDpChunks.set(msg.dpMeta.id, {
+            total: msg.dpMeta.total,
+            parts: new Array(msg.dpMeta.total),
+          });
+        } else {
+          renderRemoteDp(msg.dp || null);
+        }
+      } else if (msg.type === "dpchunk") {
+        const rec = pendingDpChunks.get(msg.id);
+        if (!rec || msg.index == null || msg.index < 0 || msg.index >= rec.total) return;
+        rec.parts[msg.index] = msg.data;
+        let complete = true;
+        for (let i = 0; i < rec.total; i++) {
+          if (rec.parts[i] == null) {
+            complete = false;
+            break;
+          }
+        }
+        if (complete) {
+          pendingDpChunks.delete(msg.id);
+          renderRemoteDp(rec.parts.join(""));
+        }
       } else if (msg.type === "ping") {
         console.log(`📡 Ping received from peer at ${new Date(
           msg.timestamp
         ).toLocaleTimeString()}`);
-        $("#status").text("Online");
+        setChatStatus("Online");
         lastPingReceivedTime = Date.now();
       }
     }
   };
 
-  dataChannel.onerror = (error) => {
+  channel.onerror = (error) => {
     console.error("Data channel error:", error);
 
     for (const [messageId, transfer] of receivedTransfers.entries()) {
@@ -1121,6 +1909,13 @@ function setupDataChannel() {
     cancelledTransfers.clear();
     isSendingFile = !1;
     currentReceivingMessageId = null;
+  };
+
+  channel.onclose = () => {
+    console.log("Data channel closed for peerId:", session ? session.peerId : peerId);
+    if (!session) session = activeSession;
+    if (!session || !session.active) return;
+    handleDisconnect(session, "Connection lost.");
   };
 }
 
@@ -1237,8 +2032,11 @@ function setupMediaDataChannel(channel, index) {
 
   channel.onerror = (err) => {
     console.error("Media channel error (index " + index + "):", err);
-    $("#status").text("Offline");
-    showPeerOfflineModal();
+    if (activeSession) {
+      handleDisconnect(activeSession, "Connection lost.");
+    } else {
+      setChatStatus("Offline");
+    }
   };
 
   channel.onopen = () => {
@@ -1617,12 +2415,12 @@ function showQueuedProgress(fakeId, fileName) {
 
 function transitionToChat() {
   $("#ai-btn").addClass("d-none");
+  updateNavbarForChat();
 
   if ($("#chat-section").hasClass("d-none")) {
     $("#login-section").removeClass("d-flex").addClass("d-none");
     $("#chat-section").removeClass("d-none");
     $("#peerIdSubmit").prop("disabled", !1).text("Disconnect");
-    updateNavbarForChat();
     console.log("Transitioned to chat UI");
   }
 }
@@ -1768,14 +2566,25 @@ function displayMessage(name, content, isSelf, type, file, messageId, status, fi
   }
 }
 
+function cleanupPeerSignaling() {
+  const profile = getProfile();
+  if (!profile) {
+    showAlert("No profile found to clean up.", !0);
+    return;
+  }
+  console.log(`🗑️ Cleanup requested for connection key: ${profile.peerId}`);
+  deletePeerFromSheet(profile.peerId);
+  showAlert(`Cleaned up signaling entries for "${profile.peerId}".`, !1);
+}
+
 function deletePeerFromSheet(peerId) {
   if (!peerId) {
     console.error("❌ peerId is undefined in deletePeerFromSheet");
-    return;
+    return Promise.resolve();
   }
 
   console.log(`🗑️ Cleaning up signaling data for peerId: ${peerId}`);
-  fetch(SIGNALING_URL, {
+  return fetch(SIGNALING_URL, {
     method: "POST",
     headers: {
       'Content-Type': 'application/json'
@@ -1784,17 +2593,20 @@ function deletePeerFromSheet(peerId) {
   }).then((res) => res.json())
     .then((result) => {
       console.log(`✅ Cleaned up signaling data for peerId: ${peerId}`, result);
-    }).catch((err) => console.error(`❌ Cleanup error for peerId: ${peerId}:`, err));
+      return result;
+    }).catch((err) => {
+      console.error(`❌ Cleanup error for peerId: ${peerId}:`, err);
+    });
 }
 
 function cleanupSignalingData(peerId, type) {
   if (!peerId) {
     console.error("❌ peerId is undefined in cleanupSignalingData");
-    return;
+    return Promise.resolve();
   }
 
   console.log(`🗑️ Cleaning up ${type} data for peerId: ${peerId}`);
-  fetch(SIGNALING_URL, {
+  return fetch(SIGNALING_URL, {
     method: "POST",
     headers: {
       'Content-Type': 'application/json'
@@ -1803,56 +2615,10 @@ function cleanupSignalingData(peerId, type) {
   }).then((res) => res.json())
     .then((result) => {
       console.log(`✅ Cleaned up ${type} data for peerId: ${peerId}`, result);
-    }).catch((err) => console.error(`❌ Cleanup error for ${type} peerId: ${peerId}:`, err));
-}
-
-async function startJoinConnection(peerId) {
-  console.log(`🚀 Starting join connection for peerId: ${peerId}`);
-  updateConnectionStatus("Waiting for offer...", "10", !1);
-
-  let startTime = Date.now();
-  let pollCount = 0;
-
-  pollingInterval = setInterval(async () => {
-    pollCount++;
-    const elapsed = Date.now() - startTime;
-    console.log(`🔍 Poll #${pollCount} for offer (elapsed: ${Math.round(elapsed / 1000)}s)`);
-
-    if (elapsed > CONNECTION_TIMEOUT) {
-      console.log(`⏰ Connection timeout reached (${CONNECTION_TIMEOUT / 1000}s), stopping polling`);
-      clearInterval(pollingInterval);
-      $("#joinPeer").prop("disabled", !1).text("Join");
-      $("#peerIdSubmit").prop("disabled", !1).text("Connect");
-      showAlert("No offer found. Please try again or check peer ID.");
-      return;
-    }
-
-    const offerEntry = await fetchSDP(peerId, "offer");
-    const percent = Math.min((elapsed / CONNECTION_TIMEOUT) * 100, 99);
-    updateConnectionStatus("Waiting for offer...", percent, !0);
-
-    if (offerEntry) {
-      console.log(`✅ Offer SDP found for peerId: ${peerId} on poll #${pollCount}`);
-      console.log(`🛑 Stopping polling for offers`);
-      clearInterval(pollingInterval);
-
-      try {
-        console.log(`🔄 Proceeding as answerer...`);
-        await setupAnswerer(offerEntry);
-        updateConnectionStatus("Joined Successfully", "100", !0);
-        console.log(`🎉 Join connection completed successfully!`);
-      } catch (error) {
-        console.error("❌ Error during join connection:", error);
-        $("#joinPeer").prop("disabled", !1).text("Join");
-        $("#peerIdSubmit").prop("disabled", !1).text("Connect");
-        showAlert("Failed to join connection. Please try again.");
-      }
-    } else {
-      console.log(`❌ No offer SDP found yet for peerId: ${peerId} (poll #${pollCount})`);
-    }
-  }, 3000);
-
-  console.log(`⏰ Started polling for offers (timeout: ${CONNECTION_TIMEOUT / 1000}s, interval: 3s)`);
+      return result;
+    }).catch((err) => {
+      console.error(`❌ Cleanup error for ${type} peerId: ${peerId}:`, err);
+    });
 }
 
 function updateConnectionStatus(message, percent, isFinal = !1) {
@@ -1916,6 +2682,18 @@ function checkRelayFileLimit(fileSize) {
   return !0;
 }
 
+function sendTextAsFile(text) {
+  const file = new File([text], "message.txt", { type: "text/plain" });
+  const queueId = `queue-${Date.now()}`;
+  if (isSendingFile || mediaSendQueue.length > 0) {
+    showQueuedProgress(queueId, file.name);
+  }
+  mediaSendQueue.push({ file, queueId });
+  if (!isSendingFile) {
+    processNextFileInQueue();
+  }
+}
+
 function processNextFileInQueue() {
   if (pendingSendBatch.length > 0) {
     var item = pendingSendBatch.shift();
@@ -1932,7 +2710,7 @@ function processNextFileInQueue() {
     isSendingFile = !0;
     $(`#${item.queueId}`).remove();
 
-    const name = $("#chat-username").val() || "Anonymous";
+    const name = getPeerName() || "Peer";
     const fileUrl = URL.createObjectURL(item.file);
     displayMessage(
       name,
@@ -1972,7 +2750,7 @@ function processNextFileInQueue() {
     $(`#${queueId}`).remove();
   }
 
-  const name = $("#chat-username").val() || "Anonymous";
+  const name = getPeerName() || "Peer";
   const messageId = Date.now().toString();
   const useSingleChannel = file.size < 1024 * 1024;
   currentChunk = 0;
@@ -2036,36 +2814,131 @@ function processNextFileInQueue() {
 
 function updateNavbarForChat() {
   $("#headerActionsHome").addClass("d-none");
-  $("#headerActionsChat").removeClass("d-none");
-  $("#settingBtn, #headerActionsHome > .dropdown").addClass("d-none");
+  $("#headerIdentityHome").addClass("d-none");
+  $("#headerIdentityChat").removeClass("d-none");
+  $("#appHeader").addClass("chat-mode");
+  // Close any open 3-dot dropdown so it cannot float over the chat window.
+  $(".dropdown-menu.show").removeClass("show");
+  applyChatHeaderCustomization();
+  if (window._wlAiMode) {
+    $("#headerActionsChat").addClass("d-none");
+  } else {
+    $("#headerActionsChat").removeClass("d-none");
+  }
 }
 
 function updateNavbarForHome() {
   $("#headerActionsHome").removeClass("d-none");
   $("#headerActionsChat").addClass("d-none");
-  $("#settingBtn, #headerActionsHome > .dropdown").removeClass("d-none");
+  $("#headerIdentityHome").removeClass("d-none");
+  $("#headerIdentityChat").addClass("d-none");
+  $("#appHeader").removeClass("chat-mode");
+  $("#appHeader")[0].style.removeProperty("--wl-chat-header-bg");
+}
+
+/* ---- Chat header status text (customizable online/offline labels) ---- */
+function getChatOnlineText() {
+  return (localStorage.getItem("wl_chatOnlineText") || "Online").slice(0, 15);
+}
+
+function getChatOfflineText() {
+  return (localStorage.getItem("wl_chatOfflineText") || "Offline").slice(0, 15);
+}
+
+function setChatStatus(text) {
+  const isOnline = text === "Online";
+  const display = isOnline ? getChatOnlineText() : getChatOfflineText();
+  const $row = $("#chatStatusRow");
+  $("#status").text(display);
+  if ($row.length) {
+    $row.toggleClass("online", isOnline);
+    $row.toggleClass("offline", !isOnline);
+  }
+}
+
+/* ---- Chat header customization (Developer Options) ---- */
+function applyChatHeaderCustomization() {
+  const $row = $("#chatStatusRow");
+  if (!$row.length) return;
+
+  const size = localStorage.getItem("wl_chatStatusSize") || "normal";
+  const style = localStorage.getItem("wl_chatStatusStyle") || "circle";
+  const color = localStorage.getItem("wl_chatStatusColor") || "#10B981";
+
+  $row.removeClass("status-size-small status-size-normal status-size-large status-size-xlarge");
+  $row.addClass("status-size-" + size);
+  $row.removeClass("status-style-circle status-style-dot status-style-filled status-style-pulse status-style-square");
+  $row.addClass("status-style-" + style);
+  $row.css("--wl-chat-status-color", color);
+
+  const headerBg = localStorage.getItem("wl_chatHeaderBg") || "";
+  if (headerBg) {
+    $("#appHeader").css("--wl-chat-header-bg", headerBg);
+  } else {
+    $("#appHeader")[0].style.removeProperty("--wl-chat-header-bg");
+  }
+
+  const menuVisible = localStorage.getItem("wl_chatMenuVisible") === "true";
+  $("#chatThreeDot").toggleClass("d-none", !menuVisible);
+
+  const secureVisible = localStorage.getItem("wl_chatSecureBtnVisible") !== "false";
+  $("#secureToggleBtn").toggleClass("d-none", !secureVisible);
+
+  // Keep the visible status label in sync with the customized Online/Offline text.
+  const isOnline = $row.hasClass("online");
+  $("#status").text(isOnline ? getChatOnlineText() : getChatOfflineText());
+}
+
+/* ---- Homepage customization (Developer Options) ---- */
+function applyHomepageCustomization() {
+  const root = document.documentElement;
+  const accent = localStorage.getItem("wl_homeAccent") || "#2563EB";
+  const secondary = localStorage.getItem("wl_homeSecondary") || "#06B6D4";
+  const anim = localStorage.getItem("wl_readyAnim") || "pulse";
+  const icon = localStorage.getItem("wl_homeIcon") || "fa-paper-plane";
+
+  root.style.setProperty("--wl-home-accent", accent);
+  root.style.setProperty("--wl-home-secondary", secondary);
+  root.style.setProperty("--wl-home-blue-soft", lightenColor(accent, 42));
+  root.style.setProperty("--wl-home-accent-rgb", hexToRgbString(accent));
+
+  $("#headerHomeIcon").attr("class", "fa-solid " + icon + " header-brand-icon");
+  $(".landing-logo-icon i").attr("class", "fa-solid " + icon);
+  const $wrapper = $(".connection-circle-wrapper");
+  $wrapper.removeClass(function (i, cls) {
+    return (cls.match(/\s*ready-anim-\S+/g) || []).join(" ");
+  });
+  $wrapper.addClass("ready-anim-" + anim);
+}
+
+/* ---- AI Chat visibility (Developer Option) ---- */
+function applyAiChatVisibility() {
+  const enabled = localStorage.getItem("wl_aiChatEnabled") === "true";
+  // The AI FAB belongs on the homepage only — never over a chat window.
+  const inChat = !$("#chat-section").hasClass("d-none");
+  $("#ai-btn").toggleClass("d-none", !enabled || inChat);
+}
+
+function hexToRgbString(hex) {
+  const h = (hex || "").replace("#", "");
+  if (h.length !== 6) return "37, 99, 235";
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return r + ", " + g + ", " + b;
 }
 
 function setSecureState(enabled, fromSync) {
   if (fromSync && !isSecureSyncEnabled()) return;
   secureEnabled = enabled;
   applySecureSyncTheme();
-  const $track = $("#secureToggleTrack");
-  const $icon = $("#secureToggleIcon");
-  const $label = $("#secureLabel");
   const $btn = $("#secureToggleBtn");
-  const $switch = $("#secureToggleSwitch");
-  const $hint = $("#secureHint");
   const $body = $("body");
   const $indicator = $("#secureIndicator");
 
   if (enabled) {
-    $track.addClass("secure-on");
     $btn.addClass("secure-on");
-    $switch.addClass("secure-on");
-    $label.addClass("secure-on").text("ON");
-    $icon.removeClass("fa-lock").addClass("fa-lock-open");
-    $hint.removeClass("d-none");
+    $btn.attr("aria-pressed", "true");
     $body.addClass("secure-mode-active");
     $indicator.removeClass("d-none");
 
@@ -2083,12 +2956,8 @@ function setSecureState(enabled, fromSync) {
       })();
     });
   } else {
-    $track.removeClass("secure-on");
     $btn.removeClass("secure-on");
-    $switch.removeClass("secure-on");
-    $label.removeClass("secure-on").text("OFF");
-    $icon.removeClass("fa-lock-open").addClass("fa-lock");
-    $hint.addClass("d-none");
+    $btn.attr("aria-pressed", "false");
     $body.removeClass("secure-mode-active");
     $indicator.addClass("d-none");
   }
@@ -2204,6 +3073,7 @@ function formatBytes(sizeInBytes) {
 }
 
 function showImagePreview(imageSrc, filename, filesize) {
+  setImagePreviewChangeButton(false);
   const modal = document.getElementById('imagePreviewModal');
   const img = document.getElementById('imagePreviewImg');
   const filenameEl = document.getElementById('imagePreviewFilename');
@@ -2214,6 +3084,20 @@ function showImagePreview(imageSrc, filename, filesize) {
   modal.setAttribute('data-current-filename', filename || 'Image');
   modal.classList.remove('d-none');
   document.body.style.overflow = 'hidden';
+}
+
+// Toggles the extra "Change Photo" button inside the shared image preview.
+// It stays hidden for normal chat image previews and is shown only when a
+// profile display picture is previewed.
+function setImagePreviewChangeButton(show) {
+  const btn = document.getElementById('imagePreviewChange');
+  if (btn) btn.classList.toggle('d-none', !show);
+}
+
+// Reuses the shared image preview modal for a profile display picture.
+function showProfileImagePreview(imageSrc, allowChange) {
+  showImagePreview(imageSrc, 'display-picture.jpg', null);
+  setImagePreviewChangeButton(!!allowChange);
 }
 
 function hideImagePreview() {
@@ -2240,6 +3124,14 @@ function downloadImage() {
 $(document).ready(() => {
   $('#imagePreviewClose').click(hideImagePreview);
   $('#imagePreviewDownload').click(downloadImage);
+
+  $('#imagePreviewChange').click(function () {
+    hideImagePreview();
+    setTimeout(function () {
+      const input = document.getElementById('profileDpInput');
+      if (input) input.click();
+    }, 250);
+  });
 
   $('#imagePreviewModal').click(function (e) {
     if (e.target === this) {
@@ -2278,4 +3170,216 @@ $(document).ready(() => {
 
     showImagePreview(src, alt, fileSize);
   });
+});
+
+/* ================================================================
+   PERSISTENT CONNECTION NAVIGATION LAYER
+   Keeps an active WebRTC session alive while the user browses the
+   secondary pages (Settings, About, FAQ, ...) by hosting them inside
+   a full-viewport iframe. The PeerConnection/DataChannel never unloads
+   because index.html itself never navigates away.
+   ================================================================ */
+let wlPageOverlayOpen = false;
+
+function isConnectionActive() {
+  return !!(activeSession && activeSession.active);
+}
+
+function wlInternalPageUrl(href) {
+  if (!href || typeof href !== "string") return null;
+  href = href.trim();
+  if (!href || href.charAt(0) === "#" || href.charAt(0) === "/" ||
+      /^(https?:|mailto:|tel:|javascript:)/i.test(href)) {
+    return null;
+  }
+  if (!/\.(html?)$/i.test(href)) return null;
+  return href;
+}
+
+function updateConnectionBanner() {
+  const $overlay = $("#wlPageOverlay");
+  if (!$overlay.length) return;
+
+  if (!wlPageOverlayOpen || $overlay.hasClass("d-none")) {
+    $overlay.addClass("d-none");
+    return;
+  }
+
+  const channelOpen = !!(dataChannel && dataChannel.readyState === "open");
+  const sessionActive = isConnectionActive();
+
+  let state;
+  if (channelOpen) state = "connected";
+  else if (sessionActive) state = "connecting";
+  else state = "disconnected";
+
+  if (state === "disconnected") {
+    // The session ended while we were browsing another page.
+    closePageOverlay();
+    return;
+  }
+
+  $("#wlConnBanner")
+    .removeClass("wl-conn-connected wl-conn-connecting")
+    .addClass("wl-conn-" + state);
+  $("#wlConnText").text(state === "connected" ? "Connected" : "Connecting");
+}
+
+function openPageOverlay(url) {
+  const $overlay = $("#wlPageOverlay");
+  const frame = document.getElementById("wlPageFrame");
+  if (!$overlay.length || !frame) return;
+
+  $(".modal.show").modal("hide");
+
+  wlPageOverlayOpen = true;
+  $overlay.removeClass("d-none").attr("aria-hidden", "false");
+  frame.onload = wlSetupIframePage;
+  frame.src = url;
+  updateConnectionBanner();
+}
+
+function closePageOverlay() {
+  if (!wlPageOverlayOpen) return;
+  wlPageOverlayOpen = false;
+
+  const frame = document.getElementById("wlPageFrame");
+  if (frame) {
+    frame.onload = null;
+    frame.src = "about:blank";
+  }
+  $("#wlPageOverlay").addClass("d-none").attr("aria-hidden", "true");
+
+  // Returning to the chat re-applies any customizations made on the
+  // hosted pages. The navbar itself stays in sync via the MutationObserver.
+  if (isConnectionActive()) {
+    applyChatHeaderCustomization();
+    applyHomepageCustomization();
+    applyAiChatVisibility();
+  }
+  updateConnectionBanner();
+}
+
+function wlSetupIframePage() {
+  const frame = document.getElementById("wlPageFrame");
+  if (!frame || !frame.contentWindow) return;
+
+  // If the hosted page navigated back to the main app, treat it as
+  // "Back to Chat" — never run a second copy of the app.
+  let path = "";
+  try { path = frame.contentWindow.location.pathname || ""; } catch (e) {}
+  const page = (path.split("/").pop() || "").toLowerCase();
+  if (page === "" || page === "index.html") {
+    closePageOverlay();
+    return;
+  }
+
+  let doc = null;
+  try { doc = frame.contentDocument; } catch (e) {}
+  if (!doc) return;
+
+  // Intercept the hosted page's "back to app" controls so a full
+  // navigation cannot unload the live connection.
+  doc.addEventListener("click", function (e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const back = t.closest(".back-icon, a[href$='index.html'], a[href='index.html'], [onclick*='index.html']");
+    if (back) {
+      e.preventDefault();
+      e.stopPropagation();
+      closePageOverlay();
+    }
+  }, true);
+}
+
+function disconnectActiveSession() {
+  const session = activeSession;
+  if (session) {
+    session.active = !1;
+    session.cancelled = !0;
+    if (session.stopPolling) session.stopPolling();
+    if (session.closePC) session.closePC();
+  }
+  if (activeSession === session) activeSession = null;
+
+  if (dataChannel) {
+    try { dataChannel.close(); } catch (e) {}
+    dataChannel = null;
+  }
+  (mediaChannels || []).forEach(function (ch) {
+    try { ch.close(); } catch (e) {}
+  });
+  mediaChannels = [];
+  if (localConnection) {
+    try { localConnection.close(); } catch (e) {}
+    localConnection = null;
+  }
+
+  clearPingInterval();
+  isManuallyConnecting = !1;
+  setChatStatus("Offline");
+  $("#connectionStatusPanel").addClass("d-none");
+  if (typeof window.stopConnectionCircle === "function") window.stopConnectionCircle();
+
+  const pid = session && session.peerId ? session.peerId : peerId;
+  if (pid) deletePeerFromSheet(pid);
+
+  closePageOverlay();
+  wlReturnToReady();
+  updateConnectionBanner();
+}
+
+function wlReturnToReady() {
+  updateNavbarForHome();
+  $("#chat-section").addClass("d-none");
+  $("#login-section").removeClass("d-none").addClass("d-flex");
+
+  const circle = document.getElementById("connectionCircle");
+  const icon = document.getElementById("connectionCircleIcon");
+  const st = document.getElementById("connectionCircleStatus");
+  const tmr = document.getElementById("connectionCircleTimer");
+  if (circle) circle.classList.remove("searching", "connected");
+  if (icon) icon.className = "fas fa-plug connection-icon";
+  if (st) st.textContent = "Ready";
+  if (tmr) tmr.textContent = "";
+
+  const fill = document.getElementById("fillWater");
+  if (fill) fill.style.height = "0%";
+  const wrapper = document.querySelector(".connection-circle-wrapper");
+  if (wrapper) wrapper.classList.remove("busy");
+  const la = document.getElementById("landingActions");
+  if (la) la.style.display = "";
+  const cancel = document.getElementById("cancelJoinBtn");
+  if (cancel) cancel.classList.add("d-none");
+}
+
+function wlHandleRefresh() {
+  cleanupPeerSignaling();
+  location.reload();
+}
+
+$(document).ready(function () {
+  /* ---- Route internal page links through the hosted overlay ---- */
+  $(document).on("click", "a[href]", function (e) {
+    if (!isConnectionActive()) return;
+    const url = wlInternalPageUrl(this.getAttribute("href"));
+    if (!url) return;
+    e.preventDefault();
+    openPageOverlay(url);
+  });
+
+  /* ---- Floating banner controls ---- */
+  $("#wlConnBack").on("click", function () {
+    closePageOverlay();
+  });
+  $("#wlConnClose").on("click", function () {
+    disconnectActiveSession();
+  });
+
+  /* ---- Refresh must never silently kill a live connection ---- */
+  $("#reloadBtn").off("click").on("click", wlHandleRefresh);
+  $("#chatReloadItem").off("click").on("click", wlHandleRefresh);
+
+  /* ---- Keep the banner in sync with the real connection state ---- */
+  setInterval(updateConnectionBanner, 1000);
 });
